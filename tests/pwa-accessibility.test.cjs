@@ -46,8 +46,8 @@ test('Respuesta marcada privada/no-store o redirigida nunca se guarda',async()=>
  for(const control of ['private','no-store']){const h=harness({network:async()=>new Response('no guardar',{headers:{'Cache-Control':control}})});await h.request('./app.js');assert.equal(h.stores.size,0);}
 });
 test('Sin red no se presenta IA o comunidad como disponible y la cola se etiqueta simulada',()=>{
- assert.match(app,/La IA y las salas reales requieren conexión/);assert.match(app,/cola local simulada/);assert.match(app,/no se enviaron al servidor/);
- assert.match(app,/Demostración sin IA \(simulación local\)/);assert.doesNotMatch(app,/recomendada para PC2/);assert.match(app,/El modo LLM necesita conexión al backend/);
+ assert.match(app,/La IA local funciona sin internet si el backend y Ollama están en este equipo/);assert.match(app,/cola local simulada/);assert.match(app,/no se enviaron al servidor/);
+ assert.match(app,/Demostración sin IA \(simulación local\)/);assert.doesNotMatch(app,/recomendada para PC2/);assert.doesNotMatch(app,/El modo LLM necesita conexión al backend/);
 });
 test('Etiquetas críticas, alternativa escrita, diálogos y movimiento reducido conservados',()=>{
  for(const id of ['consultCrop','question','preferredCrop','assistantMode'])assert.ok(app.includes(`for="${id}"`),id);

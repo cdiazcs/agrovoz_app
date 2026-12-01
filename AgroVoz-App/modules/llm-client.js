@@ -6,6 +6,20 @@ const ERROR_MESSAGES = {
   502: 'Ollama no pudo completar una orientación válida. Comprueba que esté disponible y reintenta.',
 };
 
+// Consulta /health del mismo backend; solo informa si el proveedor está configurado.
+export async function checkProviderHealth({fetchImpl = globalThis.fetch, timeoutMs = 3000} = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(new URL('/health', DEFAULT_ENDPOINT).href, {signal: controller.signal});
+    return response.ok && (await response.json())?.provider_configured === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function validateAdvice(data) {
   const strings = ['headline', 'observation', 'source', 'limitations', 'provider'];
   if (!data || !strings.every(key => typeof data[key] === 'string' && data[key].trim()) ||
@@ -31,7 +45,8 @@ export async function consultLLM({crop, question}, {signal, timeoutMs = 310000, 
     return validateAdvice(await response.json());
   } catch (error) {
     if (controller.signal.aborted) throw new Error('La espera terminó o se canceló la consulta. Puedes reintentar; el modelo pudo haber recibido el texto.');
-    if (error instanceof TypeError) throw new Error('No se pudo conectar al backend. Comprueba la conexión y vuelve a intentar.');
+    // Fallo de conexión: indica qué servicios locales revisar (no depende de internet).
+    if (error instanceof TypeError) throw new Error('No se pudo conectar al backend local (puerto 8000) ni a Ollama. Comprueba que ambos estén iniciados en este equipo y vuelve a intentar.');
     if (error instanceof SyntaxError) throw new Error('El backend devolvió una respuesta ilegible. Puedes reintentar.');
     throw error;
   } finally {

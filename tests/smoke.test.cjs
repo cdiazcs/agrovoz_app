@@ -1,6 +1,6 @@
 /* Pruebas de lógica UI ejecutadas sin navegador. No reemplazan pruebas E2E ni tests con usuarios. */
 const fs=require('fs'), vm=require('vm'), path=require('path'), assert=require('assert');
-const appSource=fs.readFileSync(path.join(__dirname,'../AgroVoz-App/app.js'),'utf8').replace("import {consultLLM} from './modules/llm-client.js';",'')
+const appSource=fs.readFileSync(path.join(__dirname,'../AgroVoz-App/app.js'),'utf8').replace("import {consultLLM,checkProviderHealth} from './modules/llm-client.js';",'')
  .replace("import {createRoomsCommunity} from './modules/rooms-client.js';",'')
  .replace("import {createPersonalization,personalizationView} from './modules/personalization.js';",'')
  .replace("import {parseVoiceCommand} from './modules/voice-commands.js';",'');
@@ -17,7 +17,7 @@ Object.defineProperty(location,'hash',{get(){return this._hash},set(v){this._has
 const ctx={
  localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v))},
  document:fakeDocument,window:{addEventListener:(k,v)=>handlers[`window-${k}`]=v,scrollTo(){},speechSynthesis:null},
- location,navigator:{onLine:true},console,confirm:()=>true,setTimeout:()=>1,clearTimeout:()=>{},
+ location,navigator:{onLine:true},console,setTimeout:()=>1,clearTimeout:()=>{},
  crypto:require('crypto').webcrypto,AbortController,
  consultLLM:()=>{throw new Error('La prueba PC2 no debe llamar al proveedor');},
  createRoomsCommunity:()=>({isReal:()=>false,selector:()=>'',sync(){},chooseMode(){throw new Error('Las pruebas PC2 no deben activar la red comunitaria');}}),
@@ -31,13 +31,13 @@ const results=[];function check(label,fn){try{fn();results.push({label,ok:true})
 check('Pantalla inicial y ocho secciones de navegación',()=>{assert(app.innerHTML.includes('Tu campo, tus preguntas'));assert.strictEqual((app.innerHTML.match(/class="navlink /g)||[]).length,8)});
 check('Tres alternativas de diseño disponibles',()=>{q("navTo('alternativas')");assert(app.innerHTML.includes('Centrada en voz'));assert(app.innerHTML.includes('Parcela interactiva'));assert(app.innerHTML.includes('Guiada paso a paso'))});
 check('Consulta de Ana crea historial y resultado marcado como demo',()=>{
- q("navTo('consultar')");form('consultForm',{crop:{value:'papa'},question:{value:'Las hojas de papa tienen manchas amarillas'}});
+ q("navTo('consultar')");form('consultForm',{crop:{value:'papa'},question:{value:'Las hojas de papa tienen manchas amarillas'}});assert.strictEqual(q('modal'),'review');act('confirm-review');
  assert(app.innerHTML.includes('Orientación simulada'));assert.strictEqual(q("db.accounts.ana.history.length"),1);assert.strictEqual(q("db.accounts.ana.history[0].crop"),'papa');
 });
 check('Aislamiento lógico entre cuentas de demostración',()=>{change('demoUser','jose');assert.strictEqual(q("db.accounts.jose.history.length"),0);assert(!app.innerHTML.includes('Las hojas de papa tienen manchas amarillas'));change('demoUser','ana');assert.strictEqual(q("db.accounts.ana.history.length"),1)});
 check('Modo offline mantiene cola y vuelve a estado guardado',()=>{
  act('toggle-offline');assert.strictEqual(q('offlineDemo'),true);
- form('consultForm',{crop:{value:'maiz'},question:{value:'Hay insectos visibles en el tallo'}});
+ form('consultForm',{crop:{value:'maiz'},question:{value:'Hay insectos visibles en el tallo'}});act('confirm-review');
  assert.strictEqual(q("db.accounts.ana.queue.length"),1);assert.strictEqual(q("db.accounts.ana.history[0].status"),'pendiente');
  act('toggle-offline');assert.strictEqual(q("db.accounts.ana.queue.length"),0);assert.strictEqual(q("db.accounts.ana.history[0].status"),'guardada');
 });

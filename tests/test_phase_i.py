@@ -68,6 +68,37 @@ class PhaseI(unittest.TestCase):
         self.assertIsInstance(data['steps'], list)
         self.assertTrue(all(isinstance(step, str) for step in data['steps']))
 
+    def provider_answer(self, answer):
+        # Devuelve la observación final para un texto simulado del proveedor.
+        response = self.request_provider(lambda request: httpx.Response(200, json={'choices': [{'message': {'content': answer}}]}))
+        self.assertEqual(response.status_code, 200)
+        return response.json()['observation']
+
+    def test_prompt_labels_are_removed(self):
+        cases = {
+            'Síntoma declarado: Mencionas hojas amarillas en papa.\nIncertidumbre sobre causas: No permiten confirmar una causa.\n**Comprobación:** Observa cuántas plantas las tienen y consulta a un agrónomo.':
+                'Mencionas hojas amarillas en papa.\nNo permiten confirmar una causa.\nObserva cuántas plantas las tienen y consulta a un agrónomo.',
+            'Síntoma declarado: Mencionas hojas amarillas. Incertidumbre sobre causas: Puede haber varias causas. Comprobación: Registra desde cuándo ocurre.':
+                'Mencionas hojas amarillas. Puede haber varias causas. Registra desde cuándo ocurre.',
+            '- sintoma declarado: Mencionas hojas amarillas.\n1. Comprobación segura: Cuenta las plantas afectadas.':
+                'Mencionas hojas amarillas.\nCuenta las plantas afectadas.',
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                observation = self.provider_answer(raw)
+                self.assertEqual(observation, expected)
+                self.assertNotRegex(observation, r'(?i)s[ií]ntoma declarado|incertidumbre sobre causas|comprobaci[oó]n:')
+
+    def test_answer_without_labels_is_unchanged(self):
+        for raw in ('Mencionas hojas amarillas en papa. No permiten confirmar una causa; observa cuántas plantas las tienen y consulta a un agrónomo.',
+                    'Haz una comprobación: cuenta las plantas con hojas amarillas y consulta a un agrónomo.'):
+            with self.subTest(raw=raw):
+                self.assertEqual(self.provider_answer(raw), raw)
+
+    def test_only_labels_is_invalid(self):
+        response = self.request_provider(lambda request: httpx.Response(200, json={'choices': [{'message': {'content': 'Síntoma declarado:\nComprobación:'}}]}))
+        self.assertEqual(response.status_code, 502)
+
     def test_unreachable_and_timeout(self):
         for error in (httpx.ConnectError, httpx.ReadTimeout):
             def handler(request):

@@ -6,7 +6,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const {pathToFileURL}=require('node:url');
 const source=fs.readFileSync(path.join(__dirname,'../AgroVoz-App/app.js'),'utf8')
- .replace("import {consultLLM} from './modules/llm-client.js';",'')
+ .replace("import {consultLLM,checkProviderHealth} from './modules/llm-client.js';",'')
  .replace("import {createRoomsCommunity} from './modules/rooms-client.js';",'')
  .replace("import {createPersonalization,personalizationView} from './modules/personalization.js';",'')
  .replace("import {parseVoiceCommand} from './modules/voice-commands.js';",'');
@@ -26,7 +26,7 @@ async function harness(fetchImpl,options={}){
  const window={addEventListener:(name,fn)=>handlers['window-'+name]=fn,scrollTo(){}};
  const context={createRoomsCommunity:()=>({isReal:()=>false,selector:()=>'',sync(){},chooseMode(){throw new Error('Flujo LLM aislado de salas');}}),document,window,location,navigator:{onLine:true},console,AbortController,crypto:require('node:crypto').webcrypto,
   localStorage:{getItem:key=>store.get(key)||null,setItem:(key,value)=>store.set(key,String(value))},
-  setTimeout:()=>1,clearTimeout(){},confirm:()=>{confirmations++;return confirmed;},
+  setTimeout:()=>1,clearTimeout(){},
   consultLLM:(payload,options)=>consultLLM(payload,{...options,fetchImpl})};
  vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(__dirname,'../AgroVoz-App/modules/voice-commands.js'),'utf8').replace(/^export /gm,''),context);vm.runInContext(fs.readFileSync(path.join(__dirname,'../AgroVoz-App/modules/personalization.js'),'utf8').replace(/^export /gm,''),context);vm.runInContext(source,context);
  const run=code=>vm.runInContext(code,context);
@@ -34,7 +34,8 @@ async function harness(fetchImpl,options={}){
  return {run,app,status,input,window,store,context,handlers,
   click:action=>handlers.click({target:{closest:()=>({dataset:{action}})}}),
   change:(id,value)=>handlers.change({target:{id,value,checked:Boolean(value)}}),
-  confirm:()=>run(`confirmQuery('consult',{elements:{crop:{value:'papa'},question:{value:${JSON.stringify(question)}}}})`),
+  // Abre el diálogo de revisión y lo acepta o lo cierra con Escape según cancelConfirmation().
+  confirm:()=>{run(`confirmQuery('consult',{elements:{crop:{value:'papa'},question:{value:${JSON.stringify(question)}}}})`);if(run('modal')!=='review')return;confirmations++;if(confirmed)return run('acceptReview()');handlers.keydown({key:'Escape',preventDefault(){}});},
   cancelConfirmation:()=>{confirmed=false;},get confirmations(){return confirmations;}};
 }
 
@@ -79,11 +80,11 @@ test('JSON incompleto y error de red no se guardan como resultados reales',async
  }
 });
 
-test('Modo servidor offline explícito; demo offline conserva cola anterior',async()=>{
+test('Modo servidor sin internet consulta al backend local y no encola; demo offline conserva cola',async()=>{
  let calls=0;const h=await harness(async()=>{calls++;return response();});
  h.run('offlineDemo=true');await h.confirm();
- assert.equal(calls,0);assert.equal(h.run('account().history.length'),0);
- assert.match(h.app.innerHTML,/El modo LLM necesita conexión/);
+ assert.equal(calls,1);assert.equal(h.run('account().history[0].real'),true);
+ assert.equal(h.run('account().history[0].status'),'guardada');assert.equal(h.run('account().queue.length'),0);
  h.run("account().mode='demo'");await h.confirm();
  assert.equal(h.run('account().history[0].real'),false);
  assert.equal(h.run('account().queue.length'),1);
@@ -235,10 +236,11 @@ test('Personalización: emoción, eliminación confirmada y restablecimiento con
  const h=await harness(async()=>response());await h.confirm();
  const click=dataset=>h.handlers.click({target:{closest:()=>({dataset})}});
  click({action:'learning-emotion',value:'normal'});assert.equal(h.run('account().personalization.emotion.value'),'normal');
- h.cancelConfirmation();click({action:'learning-reset'});assert.equal(h.run('personalization.summary(current).total'),1);
- h.context.confirm=()=>true;click({action:'learning-forget',category:'emotion'});
+ click({action:'learning-reset'});assert.equal(h.run('modal'),'learning');
+ h.handlers.keydown({key:'Escape',preventDefault(){}});assert.equal(h.run('modal'),null);assert.equal(h.run('personalization.summary(current).total'),1);
+ click({action:'learning-forget',category:'emotion'});click({action:'confirm-learning'});
  assert.equal(h.run('account().personalization.emotion'),null);
- click({action:'learning-reset'});assert.equal(h.run('personalization.summary(current).total'),0);
+ click({action:'learning-reset'});click({action:'confirm-learning'});assert.equal(h.run('personalization.summary(current).total'),0);
  assert.equal(h.run('account().history.length'),1);assert.equal(h.run('account().learning'),true);
 });
 test('Personalización: errores de micrófono no se duplican y la transcripción exitosa reinicia',async()=>{

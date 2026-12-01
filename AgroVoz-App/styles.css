@@ -73,3 +73,14 @@
 input,select,textarea{max-width:100%;min-width:0}
 .modal{overflow-wrap:anywhere}
 @media(max-width:768px){.topbar-title{max-width:100%;overflow-wrap:anywhere}.top-actions>*{max-width:100%}.btnrow .btn{white-space:normal}.listitem{flex-wrap:wrap}}
+
+/* Fase 1: divulgación progresiva en Inicio y botón Volver en Resultado. */
+.home-more{margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--white);padding:0 16px}
+.home-more>summary{min-height:44px;padding:12px 0;font-weight:750;cursor:pointer;color:var(--deep)}
+.home-more>summary:focus-visible{outline:3px solid var(--deep);outline-offset:3px;border-radius:6px}
+.home-more[open]>summary{border-bottom:1px solid var(--line)}
+.home-more-body{padding-bottom:16px;min-width:0;overflow-wrap:anywhere}
+.btn.back-btn{min-width:44px;min-height:44px}
+
+/* Fase III: botón Deshacer dentro del aviso. */
+.toast .btn{margin-left:10px;min-height:40px}

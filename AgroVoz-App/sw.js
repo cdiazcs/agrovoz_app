@@ -1,5 +1,6 @@
 /* Solo shell público conocido. Los datos personales siguen fuera de CacheStorage. */
-const CACHE = 'agrovoz-shell-v7-pwa';
+// Nueva versión de caché para que el navegador tome el app.js con soporte sin internet.
+const CACHE = 'agrovoz-shell-v9-pwa';
 const URLS = ['./', './index.html', './styles.css', './app.js', './modules/llm-client.js', './modules/personalization.js', './modules/voice-commands.js', './modules/rooms-client.js', './manifest.webmanifest', './icons/leaf.svg', './icons/icon-192.png', './icons/icon-512.png'];
 const ROOT = new URL('./', self.location.href || self.location.origin + '/sw.js');
 const PUBLIC_SHELL = new Set(URLS.map(path => new URL(path, ROOT).href));

@@ -85,6 +85,16 @@ El servidor escucha solo en `127.0.0.1:8080` (localhost IPv4), compatible con el
 
 Para detener el servidor, abrir su terminal de tarea y pulsar **Ctrl+C**. Si el puerto 8080 ya está ocupado, detener el servidor anterior antes de iniciar F5. Como alternativa, ejecutar `npm start` dentro de `AgroVoz-App` y abrir manualmente `http://localhost:8080`. Ollama y FastAPI mantienen sus comandos de inicio independientes.
 
+### Uso sin internet
+
+**Requisitos previos (con internet, una sola vez):** dependencias del backend instaladas, `ollama pull llama3.2:1b` descargado, `backend/.env` apuntando a Ollama en `127.0.0.1` y la app abierta al menos una vez para que el service worker guarde la interfaz.
+
+**Funciona sin internet** si backend (puerto 8000), Ollama y frontend corren en este mismo equipo: la interfaz, las consultas a la IA local en **Motor de orientación → LLM conectado**, el historial y las preferencias. Las respuestas reales se guardan como "guardadas" y no pasan a la cola.
+
+**No funciona sin internet:** las salas compartidas con otros equipos y, posiblemente, el dictado por voz de Chrome (Web Speech API), que puede enviar el audio a servidores de Google. Escribir la pregunta siempre funciona. Si Ollama o el backend están apagados, la app muestra un mensaje de error y conserva el texto.
+
+Procedimiento de prueba: [docs/evidencias/OFFLINE_LLM.md](docs/evidencias/OFFLINE_LLM.md).
+
 ## 7. Aplicación de conceptos de IHC
 
 - **Usabilidad:** navegación intuitiva y retroalimentación clara.
