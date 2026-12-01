@@ -2,17 +2,17 @@ import {parseVoiceCommand} from './modules/voice-commands.js';
 import {createPersonalization,personalizationView} from './modules/personalization.js';
 import {consultLLM,checkProviderHealth} from './modules/llm-client.js';
 import {createRoomsCommunity} from './modules/rooms-client.js';
+import {ASSIST_ROUTES} from './modules/assistant.js';
+import {askAssistant,ASSIST_UNAVAILABLE} from './modules/assistant-client.js';
 /* AgroVoz PC3: LLM local y comunidad real, con demo local conservada. */
 const DB_KEY = 'agrovozdemo_v3';
 const USER_KEY = 'agrovozcurrent_user';
 const ROUTES = [
   ['inicio','🏡','Inicio'],['parcelas','🌾','Mis parcelas'],['consultar','🎙️','Consultar'],
   ['planta','📷','Revisar planta'],['historial','🕘','Historial'],['alertas','👥','Comunidad'],
-  ['perfil','⚙️','Mi perfil'],['alternativas','🧩','Diseños']
+  ['perfil','⚙️','Mi perfil'],['asistente','💬','Asistente']
 ];
-// Secciones principales de la app.
 const PAGE_IDS = [...ROUTES.map(r=>r[0]), 'resultado'];
-// Cultivos de ejemplo para la demo.
 const crops = [{id:'papa',name:'Papa',emoji:'🥔'},{id:'maiz',name:'Maíz',emoji:'🌽'},
                {id:'tomate',name:'Tomate',emoji:'🍅'},{id:'cafe',name:'Café',emoji:'☕'},
                {id:'trigo',name:'Trigo',emoji:'🌾'},{id:'otro',name:'Otro',emoji:'🌱'}];
@@ -26,7 +26,6 @@ const defaults = () => ({
   },
   alerts:[{id:'demo-alert-1',owner:'jose',community:'Valle Verde',crop:'Tomate',text:'Observé manchas en las hojas. Recomiendo revisar las plantas cercanas y pedir asesoría técnica.',date:'2026-10-12T10:20:00.000Z',status:'publicada',demo:true}]
 });
-// Carga los datos guardados o inicia la demo.
 function load(){try{const data=JSON.parse(localStorage.getItem(DB_KEY)||'null');return data&&data.version===3&&data.accounts?data:defaults()}catch{return defaults()}}
 let db=load();
 let current=localStorage.getItem(USER_KEY) || 'ana';
@@ -39,6 +38,55 @@ let modal=null;let renderedModal=null;let toastText='';let toastTimeout;
 let defaultMode='demo',toastUndo=null,modalReturn=null,modalData=null;
 const modeOf=a=>a.mode||defaultMode;
 async function detectDefaultMode(){try{if(await checkProviderHealth()){defaultMode='server';if(!processing)render();}}catch{}}
+// Fase III-C: tema claro/oscuro del navegador (no se guarda en la cuenta).
+const THEME_KEY='agrovoz_theme';
+const isDark=()=>document.documentElement?.dataset?.theme==='dark';
+// Cambia el atributo y aria-pressed del botón (texto fijo), sin render(), para conservar el foco.
+function toggleTheme(){const root=document.documentElement;if(!root?.dataset)return;const next=isDark()?'light':'dark';root.dataset.theme=next;try{localStorage.setItem(THEME_KEY,next)}catch{}document.querySelectorAll('[data-action=toggle-theme]').forEach(el=>el.setAttribute('aria-pressed',String(isDark())));}
+// Fase III-D: conversación del asistente solo en memoria (no va a localStorage ni a la cuenta).
+let chat={messages:[],pending:null};
+const ASSIST_SUGGESTIONS=['¿Cómo guardo una consulta?','¿Cómo cambio a modo oscuro?','¿Dónde veo mi historial?','¿Qué necesita el café para crecer?','¿Cómo registro una parcela?'];
+const chatSourceLabel=s=>s==='llm'?'Respuesta del modelo local':s==='regla-dosis'||s==='derivacion'?'Te llevamos a Consultar':'Ayuda de la app';
+// Dictado del chat: solo llena el campo; nunca envía solo.
+let chatVoice={listening:false,message:''};
+function chatMessageHtml(m){const go=m.route&&ASSIST_ROUTES[m.route]&&PAGE_IDS.includes(m.route)?`<div><button type="button" class="btn small secondary" data-action="assistant-go" data-target="${esc(m.route)}">Ir a ${esc(ASSIST_ROUTES[m.route])}</button></div>`:'';const tag=m.role==='assistant'&&!m.error?` <span class="tag chat-source">${chatSourceLabel(m.source)}</span>`:'';const notice=m.source==='llm'&&m.notice?`<p class="chat-notice">${esc(m.notice)}</p>`:'';return `<li class="chat-msg ${m.role==='user'?'user':'assistant'}${m.error?' error':''}"><strong>${m.role==='user'?'Tú':'Asistente'}:</strong>${tag} <span>${esc(m.content)}</span>${notice}${go}</li>`;}
+const chatStatusHtml=()=>chat.pending?'<p>El asistente está respondiendo…</p><button type="button" class="btn small light" data-action="assistant-cancel">Cancelar espera</button>':'';
+// Añade un mensaje al final del registro sin re-renderizar, para que el lector lo anuncie y no se pierda el foco.
+function appendChat(m){chat.messages.push(m);document.getElementById('chatEmpty')?.remove();document.getElementById('assistantLog')?.insertAdjacentHTML('beforeend',chatMessageHtml(m));}
+function setChatStatus(){const s=document.getElementById('assistantStatus');if(s)s.innerHTML=chatStatusHtml();}
+function resetChat(){chat.pending?.abort();chat={messages:[],pending:null};chatVoice={listening:false,message:''};}
+const chatVoiceStatusHtml=()=>chatVoice.listening?'<p>Escuchando… Habla ahora.</p><button type="button" class="btn small light" data-action="assistant-voice-cancel">Cancelar escucha</button>':chatVoice.message?`<p>${esc(chatVoice.message)}</p>`:'';
+function setChatVoice(listening,message=''){chatVoice={listening,message};const s=document.getElementById('assistantVoiceStatus');if(s)s.innerHTML=chatVoiceStatusHtml();const mic=document.querySelector?.('[data-action="assistant-voice"]');mic?.setAttribute?.('aria-pressed',String(listening));}
+// Dictado es-PE como en Consultar; el texto final se añade al campo para revisarlo.
+function startChatVoice(){
+ const API=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!API){setChatVoice(false,'Tu navegador no admite reconocimiento de voz. Escribe tu pregunta.');return;}
+ if(recording||voiceStopping||chat.pending){setChatVoice(false,'Ya hay una escucha o una respuesta en curso. Espera o cancélala.');return;}
+ try{
+  stopSpeech();const recognizer=new API();recording=recognizer;recognitionMode='chat';
+  recognizer.lang='es-PE';recognizer.continuous=false;recognizer.interimResults=false;recognizer.maxAlternatives=1;let heard=false;
+  recognizer.onresult=event=>{if(recording!==recognizer)return;const parts=[];for(let i=event.resultIndex||0;i<(event.results?.length||0);i++){const r=event.results[i],t=r?.[0]?.transcript;if(r?.isFinal!==false&&typeof t==='string')parts.push(t);}
+   const input=document.getElementById('assistantInput');if(!parts.length||!input)return;heard=true;input.value=((input.value?input.value+' ':'')+parts.join(' ')).trim().slice(0,200);input.focus?.();};
+  recognizer.onerror=()=>{if(recording===recognizer)setChatVoice(false,'No se pudo usar el micrófono. Puedes escribir tu pregunta.');};
+  recognizer.onend=()=>{voiceStopping=false;if(recording===recognizer){recording=null;recognitionMode='idle';}if(chatVoice.listening)setChatVoice(false,heard?'Texto dictado en el campo. Revísalo y pulsa Enviar.':'No se escuchó nada. Puedes intentarlo otra vez o escribir.');};
+  setChatVoice(true);recognizer.start();
+ }catch{recording=null;recognitionMode='idle';setChatVoice(false,'No se pudo iniciar el micrófono. Puedes escribir tu pregunta.');}
+}
+// Envía solo el texto y el historial (askAssistant lo acota a 6 turnos); sin perfil, consultas ni fotos.
+async function sendAssistant(text){
+ const message=String(text??'').trim();if(chat.pending)return;
+ if(message.length<2){alertToast('Escribe una pregunta de al menos 2 caracteres.');return;}
+ const session=chat,history=chat.messages.filter(m=>!m.error).map(({role,content})=>({role,content}));
+ appendChat({role:'user',content:message});
+ const controller=new AbortController();chat.pending=controller;setChatStatus();
+ const input=document.getElementById('assistantInput');if(input)input.value='';
+ let reply;
+ try{const r=await askAssistant(message,{history,signal:controller.signal});reply={role:'assistant',content:r.reply,route:r.route,source:r.source,notice:r.notice};}
+ catch(error){reply={role:'assistant',content:error?.message||ASSIST_UNAVAILABLE,error:true};}
+ finally{if(session.pending===controller)session.pending=null;}
+ if(chat!==session)return;
+ appendChat(reply);setChatStatus();
+}
 function openModal(kind,returnTo,data=null){modal=kind;modalReturn=returnTo;modalData=data;render();}
 let recording=null;let processing=false;
 let recognitionMode='idle',voiceStopping=false,voiceMessage='Elige Comandos para navegar por voz.',voiceHelp=false,welcomeShown=false;
@@ -69,10 +117,8 @@ ${processing?`<div class="loading-bar" aria-hidden="true"><span></span></div><p>
 <button class="btn secondary" type="button" data-action="retry-query" ${interaction.stage==='error'?'':'hidden'}>Revisar y reintentar</button></section>`;}
 
 const app=document.getElementById('app');
-// Estado actual del usuario en la demo.
 const account=()=>db.accounts[current];
 const roomsCommunity=createRoomsCommunity({storage:localStorage,onPublished:()=>sensorySuccess()});
-// Estado simple de conexión.
 const connected=()=>navigator.onLine && !offlineDemo;
 const save=()=>{try{localStorage.setItem(DB_KEY,JSON.stringify(db));return true}catch{return false}};
 // Una sesión por pestaña; sobrevive recargas si sessionStorage está disponible.
@@ -84,14 +130,12 @@ function learningUI(kind){return personalizationView({kind,account:account(),sum
 function learningFeedback(record){if(!record)return '';const selected=personalization.summary(current).feedback.find(v=>v.id===record.id)?.value;return `<section class="personalization"><h3>${record.real?'¿Te sirvió esta orientación?':'¿Te resultó útil esta respuesta de demostración?'}</h3><p>Tu valoración es opcional y no cambia la orientación agrícola.</p><div class="btnrow"><button type="button" class="btn light" data-action="learning-feedback" data-value="positive" aria-pressed="${selected==='positive'}" ${account().learning?'':'disabled'}>👍 Sí</button><button type="button" class="btn light" data-action="learning-feedback" data-value="negative" aria-pressed="${selected==='negative'}" ${account().learning?'':'disabled'}>👎 No</button></div>${account().learning?'':'<p>Aprendizaje inactivo: no se guardan valoraciones.</p>'}</section>`;}
 function redrawLearning(action,value){render();const target=document.querySelector(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`)||document.getElementById('main');target?.focus();}
 
-// ID corto para registros locales.
 const id=()=> (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cropName=x=>crops.find(c=>c.id===x)?.name||'Cultivo';
 const date=x=>new Date(x).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'});
 const badge=(label,kind='')=>`<span class="tag ${kind}">${esc(label)}</span>`;
 const head=(title,desc,eyebrow='AGROVOZ')=>`<div class="panel-head"><div class="eyebrow">${esc(eyebrow)}</div><h1>${title}</h1><p class="lead">${desc}</p></div>`;
-// Navegación entre pantallas.
 function sensorySuccess(){
  if(account().vibrationEnabled!==true||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return false;
  try{return typeof navigator.vibrate==='function'?navigator.vibrate(35):false;}catch{return false;}
@@ -150,10 +194,9 @@ function navTo(r){
  route=r;if(location.hash!==`#${r}`)location.hash=r;render();
  window.scrollTo({top:0,behavior:'instant'});document.getElementById('main')?.focus({preventScroll:true});
 }
-// Mensajes rápidos del sistema.
 function alertToast(text,undo=null){clearTimeout(toastTimeout);toastText=text;toastUndo=undo;renderToast();toastTimeout=setTimeout(()=>{toastText='';toastUndo=null;renderToast()},undo?8000:4200)}
 function renderToast(){document.querySelector('.toast')?.remove();if(toastText){let d=document.createElement('div');d.className='toast';d.setAttribute('role','status');if(toastUndo)d.innerHTML=`${esc(toastText)} <button type="button" class="btn small light" data-action="undo">Deshacer</button>`;else d.textContent=toastText;document.body.appendChild(d)}}
-const icon=e=>({inicio:'🏡',parcelas:'🌾',consultar:'🎙️',planta:'📷',historial:'🕘',alertas:'👥',perfil:'⚙️',alternativas:'🧩'}[e]||'🌱');
+const icon=e=>({inicio:'🏡',parcelas:'🌾',consultar:'🎙️',planta:'📷',historial:'🕘',alertas:'👥',perfil:'⚙️',asistente:'💬'}[e]||'🌱');
 function shell(body){const active=route==='resultado'?'consultar':ROUTES.some(r=>r[0]===route)?route:'inicio';return `<div class="shell" ${modal?'inert':''}>
 <aside class="sidebar" aria-label="Navegación principal"><div class="logo"><span class="logo-badge" aria-hidden="true">🌿</span><span>AgroVoz<span class="sublogo">Asistente para pequeños agricultores</span></span></div>
 <nav class="nav" aria-label="Secciones de AgroVoz">${ROUTES.map(([r,em,t])=>`<a class="navlink ${r===active?'active':''}" ${r===active?'aria-current="page"':''} href="#${r}"><span aria-hidden="true">${em}</span>${t}</a>`).join('')}</nav>
@@ -162,18 +205,17 @@ function shell(body){const active=route==='resultado'?'consultar':ROUTES.some(r=
 <div class="top-actions"><button type="button" class="btn small secondary voice-command-button" data-action="voice-commands" aria-describedby="voiceCommandStatus" aria-pressed="${recognitionMode==='commands'&&!!recording}">🎙️ Comandos</button><span class="status ${connected()?'':'offline'}" role="status">${connected()?'● Con conexión':'● Sin conexión'}</span>
 <label for="demoUser" class="visually-hidden hidden">Usuario de demostración</label>
 <select id="demoUser" class="user-switch" aria-label="Cambiar cuenta de demostración">${Object.entries(db.accounts).map(([k,a])=>`<option value="${k}" ${k===current?'selected':''}>${esc(a.name)} · ${esc(a.community)}</option>`).join('')}</select>
-<button type="button" class="btn small secondary" data-action="toggle-offline" aria-pressed="${offlineDemo}">${offlineDemo?'🌐 Volver en línea':'📵 Simular offline'}</button></div></header>
+<button type="button" class="btn small secondary theme-toggle" data-action="toggle-theme" aria-pressed="${isDark()}">🌙 Modo oscuro</button></div></header>
 <main class="main" id="main" tabindex="-1">
 ${!connected()?`<div class="banner warn" role="status"><strong>Estás en modo sin conexión.</strong><p>El historial y las preferencias guardados siguen disponibles. La IA local funciona sin internet si el backend y Ollama están en este equipo; las salas reales requieren conexión con su servidor.${route==='alertas'&&roomsCommunity.isReal(current)?'La comunidad real no publica sin conexión. Conserva tu borrador y reintenta al conectar.':'Solo el modo demostración conserva una cola local simulada: no se envía automáticamente al servidor. Este estado puede ser simulado.'}</p></div>`:''}
-${voiceControls()}${interactionPanel()}${body}<footer class="footnote">AgroVoz PC3 · ${modeOf(account())==='server'?'IA local: funciona sin internet si backend y Ollama están en este equipo':'Modo demostración sin IA'} · ${route==='alertas'&&roomsCommunity.isReal(current)?'Alertas compartidas en PostgreSQL':'Datos en este navegador'} · <a href="#alternativas">Comparar alternativas</a>.</footer>
+${voiceControls()}${interactionPanel()}${body}<footer class="footnote"><p>${modeOf(account())==='server'?'IA local: funciona sin internet si backend y Ollama están en este equipo':'Modo demostración sin IA'} · ${route==='alertas'&&roomsCommunity.isReal(current)?'Alertas compartidas en PostgreSQL':'Datos en este navegador'}.</p><p>© AgroVoz · App para pequeños agricultores</p></footer>
 </main></div></div>${modal?renderModal():''}`}
 function renderModal(){if(modal==='alert')return `<div class="modal-wrap" data-dismiss="modal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Confirmar alerta comunitaria</h2><p>Comprueba los datos antes de compartirlos con <b>${esc(account().community)}</b>.</p><div class="result-box"><b>${esc(cropName(draft.crop))}</b><p>${esc(document.getElementById('alertText')?.value||modalDraftText)}</p></div><div class="notice">Solo se compartirá el texto de esta alerta. No se compartirá tu fotografía ni el historial privado.</div><div class="btnrow"><button class="btn" data-action="confirm-alert">${connected()?'Publicar alerta':'Guardar borrador pendiente'}</button><button class="btn light" data-action="cancel-modal">Cancelar</button></div></div></div>`;
 if(modal==='review')return `<div class="modal-wrap" data-dismiss="modal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText"><h2 id="modalTitle">Revisa los datos antes de enviar</h2><p id="modalText" style="white-space:pre-line">${esc(modalData?.text||'')}</p><div class="btnrow"><button class="btn" data-action="confirm-review">Enviar consulta</button><button class="btn light" data-action="cancel-modal">Cancelar</button></div></div></div>`;
 if(modal==='learning')return `<div class="modal-wrap" data-dismiss="modal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText"><h2 id="modalTitle">${modalData?.action==='learning-reset'?'Restablecer aprendizaje':'Olvidar esta categoría'}</h2><p id="modalText">${modalData?.action==='learning-reset'?'Se borrará todo el aprendizaje de este perfil. Tu historial, parcelas y preferencias se conservan. No se puede deshacer.':'Se borrará esta categoría del aprendizaje de este perfil. No se puede deshacer.'}</p><div class="btnrow"><button class="btn danger" data-action="confirm-learning">${modalData?.action==='learning-reset'?'Restablecer':'Olvidar'}</button><button class="btn light" data-action="cancel-modal">Cancelar</button></div></div></div>`;
 if(modal==='help')return `<div class="modal-wrap" data-dismiss="modal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Ayuda en esta pantalla</h2><p>${esc(helpForRoute())}</p><div class="btnrow"><button class="btn" data-action="cancel-modal">Entendido</button></div></div></div>`;
 return ''}
-function helpForRoute(){return ({inicio:'Elige Consultar si deseas describir un problema o Revisar planta para adjuntar una fotografía.',parcelas:'Selecciona un cultivo para consultar. También puedes verlo en forma de lista.',consultar:'Elige un cultivo, habla o escribe y revisa el texto antes de enviar. Comprueba el modo indicado: demostración o IA local. Si la orientación tarda, puedes cancelar la espera; si falla, conserva tu texto y usa Revisar y reintentar. Solo se envían cultivo y pregunta, nunca fotos ni tu perfil.',planta:'Elige un cultivo, toma o carga una fotografía y comprueba la vista previa antes de enviarla.',historial:'Aquí están las consultas de esta cuenta guardadas en este navegador.',alertas:'Las alertas son visibles para la comunidad elegida. Debes confirmar antes de compartir.',perfil:'Puedes modificar tu perfil, preferencias y accesos frecuentes.'})[route]||'Compara las tres alternativas de diseño y revisa cuál funciona mejor para tu contexto.'}
-// Pantalla principal de inicio.
+function helpForRoute(){return ({inicio:'Elige Consultar si deseas describir un problema o Revisar planta para adjuntar una fotografía.',parcelas:'Selecciona un cultivo para consultar. También puedes verlo en forma de lista.',consultar:'Elige un cultivo, habla o escribe y revisa el texto antes de enviar. Comprueba el modo indicado: demostración o IA local. Si la orientación tarda, puedes cancelar la espera; si falla, conserva tu texto y usa Revisar y reintentar. Solo se envían cultivo y pregunta, nunca fotos ni tu perfil.',planta:'Elige un cultivo, toma o carga una fotografía y comprueba la vista previa antes de enviarla.',historial:'Aquí están las consultas de esta cuenta guardadas en este navegador.',alertas:'Las alertas son visibles para la comunidad elegida. Debes confirmar antes de compartir.',perfil:'Puedes modificar tu perfil, preferencias y accesos frecuentes.',asistente:'Pregunta cómo usar AgroVoz. Si la respuesta trae una pantalla, pulsa Ir a para abrirla. Las dudas sobre tus cultivos van en Consultar.'})[route]||'Usa el menú para elegir una sección. El botón Ayuda explica cada pantalla.'}
 function pageInicio(){let a=account();return `<section class="hero"><div><div class="eyebrow" style="color:#d0f4df">HOLA, ${esc(a.name.toUpperCase())} 👋</div><h1>Tu campo, tus preguntas,<br>respuestas más sencillas.</h1><p>Habla, escribe o revisa una planta. AgroVoz te guía con pasos claros y acceso a tus cultivos.</p><div class="btnrow"><button data-route="consultar" class="btn secondary">🎙️ Hacer una consulta</button><button data-route="planta" class="btn light">📷 Revisar planta</button></div></div><div class="hero-illustration ${welcomeShown?'':'welcome-sprout'}" aria-hidden="true">🌱</div></section><div class="section-header"><h2>¿Qué necesitas hoy?</h2></div>
 <div class="grid three"><button class="card action-card" data-route="parcelas"><div class="card-icon" aria-hidden="true">🌾</div><h3>Mis parcelas</h3><p>Consulta tus cultivos con iconos grandes y una lista accesible.</p>${badge(`${a.crops.length} cultivos`)}</button>
 <button class="card action-card" data-route="consultar"><div class="card-icon" aria-hidden="true">🎙️</div><h3>Consultar por voz</h3><p>Formula tu pregunta y revisa lo que el sistema entendió.</p>${badge('Voz + texto')}</button>
@@ -227,15 +269,16 @@ ${learningUI('profile')}
 <section class="card"><h2>Retroalimentación opcional</h2><label class="switch"><input id="vibrationPref" type="checkbox" ${a.vibrationEnabled===true?'checked':''}>Permitir vibración breve al guardar (si este dispositivo la admite)</label><p>No se añaden sonidos. Con movimiento reducido tampoco se vibra.</p></section>
 <div class="grid two"><div class="card"><h2>Datos de mi cuenta demostrativa</h2><form id="profileForm"><div class="formrow"><label for="profileName">Nombre de uso</label><input class="field" id="profileName" name="name" maxlength="50" value="${esc(a.name)}" required /></div><div class="formrow"><label for="profileLocality">Localidad</label><input class="field" id="profileLocality" name="locality" maxlength="60" value="${esc(a.locality)}" required /></div><div class="formrow"><label for="profileExp">Experiencia agrícola</label><select id="profileExp" class="field" name="experience"><option ${a.experience==='Inicial'?'selected':''}>Inicial</option><option ${a.experience==='Intermedia'?'selected':''}>Intermedia</option><option ${a.experience==='Avanzada'?'selected':''}>Avanzada</option></select></div><button class="btn" type="submit">Guardar perfil</button></form></div>
 <div class="card"><h2>Personalización continua</h2><div class="formrow"><label for="preferredCrop">Cultivo al iniciar una consulta</label><select id="preferredCrop" class="field">${cropOptions(preferredCrop(a))}</select><span class="field-hint">Se guarda solo en este perfil. Puedes elegir otro cultivo al consultar.</span></div><label class="switch"><input id="voicePref" type="checkbox" ${a.voice?'checked':''}/>Leer automáticamente las nuevas respuestas (puedes desactivarlo)</label><label class="switch"><input id="learnPref" type="checkbox" ${a.learning?'checked':''}/>Autorizar sugerencias según uso</label><label class="switch"><input id="quickPref" type="checkbox" ${a.quickAccess?'checked':''}/>Mostrar acceso frecuente en el inicio</label><div class="formrow"><label for="assistantMode">Motor de orientación</label><select id="assistantMode" class="field"><option value="demo" ${modeOf(a)==='demo'?'selected':''}>Demostración sin IA (simulación local)</option><option value="server" ${modeOf(a)==='server'?'selected':''}>LLM conectado: requiere backend configurado</option></select><span class="field-hint">El modo LLM necesita FastAPI y Ollama disponibles. Se envían cultivo y pregunta, nunca fotografías. Si falla, conservamos tu texto; puedes elegir explícitamente la demostración.</span></div><div class="divider"></div><p class="subtle">Consultas guardadas: ${a.uses}. Las sugerencias usan este conteo local, no tus emociones ni tu historial completo. Puedes desactivarlas o quitar el acceso sugerido sin cambiar tus otras preferencias.</p><button class="btn secondary" data-action="reset-preferences">↩ Quitar acceso sugerido</button></div></div>
+<section class="card"><h2>Prueba sin conexión</h2><p>Simula que no hay internet para probar la cola local y los avisos. No desconecta tu equipo ni afecta a la IA local.</p><button type="button" class="btn secondary" data-action="toggle-offline" aria-pressed="${offlineDemo}">📵 Simular sin conexión (demostración)</button></section>
 <div class="notice">Privacidad de la demostración: este selector de cuentas no autentica personas. No ingreses datos reales sensibles; las cuentas solo se separan en almacenamiento local.</div>`}
-function pageAlternativas(){return `${head('Tres alternativas de diseño','Tres alternativas de interacción conservadas del diseño inicial. La alternativa B organiza la interfaz actual.', 'ETAPA 2 · DISEÑO DE INTERACCIONES')}
-<div class="alt-layout"><div class="card"><h2>A. Centrada en voz</h2><p class="subtle">Entrada principal por micrófono; texto alternativo.</p><div class="alt-screen" aria-label="Boceto A: asistente por voz"><h3>Hola, agricultor 🌿</h3><div class="mic-big" aria-hidden="true">🎙️</div><p style="text-align:center">¿Qué quieres consultar?</p><div class="mini-bar">Escribir pregunta...</div><div class="mini-bar" style="background:#e5f3e8">Escuchar respuesta</div></div><p style="margin-top:12px"><b>Fortaleza:</b> poca escritura. <b>Riesgo:</b> ruido o falta de permiso.</p></div>
-<div class="card"><h2>B. Parcela interactiva</h2><p class="subtle">Metáfora espacial con accesos directos y lista equivalente.</p><div class="alt-screen" aria-label="Boceto B: parcela visual"><h3>Mi parcela 🌱</h3><div class="mini-grid"><span>🥔<br>Papa</span><span>🌽<br>Maíz</span><span>🍅<br>Tomate</span><span>🌾<br>Otro</span></div><div class="mini-bar">🎙️ Consultar</div><div class="mini-bar">📷 Revisar planta</div></div><p style="margin-top:12px"><b>Fortaleza:</b> reconocimiento de cultivos. <b>Riesgo:</b> requiere alternativa para lector de pantalla.</p></div>
-<div class="card"><h2>C. Guiada paso a paso</h2><p class="subtle">Asistente secuencial con una decisión por pantalla.</p><div class="alt-screen" aria-label="Boceto C: consulta guiada"><h3>Revisar mi planta</h3><div class="mini-bar">① Elegir cultivo ✓</div><div class="mini-bar">② Describir síntomas ✓</div><div class="mini-bar">③ Adjuntar fotografía</div><div class="mini-bar">④ Confirmar y consultar</div><div class="mini-bar" style="background:#e5f3e8">Siguiente →</div></div><p style="margin-top:12px"><b>Fortaleza:</b> guía clara. <b>Riesgo:</b> más transiciones.</p></div></div>
-<div class="section-header"><h2>Selección argumentada</h2></div><div class="card"><p>Se adopta provisionalmente la alternativa <b>B (parcela interactiva)</b>, combinando voz de A y pasos guiados de C. La decisión requiere validar sus hipótesis con agricultores reales.</p><div class="btnrow"><button class="btn" data-route="parcelas">Probar parcela interactiva</button><button class="btn secondary" data-route="consultar">Probar voz / texto</button></div></div>`}
-function render(){const previousModal=renderedModal;if(!PAGE_IDS.includes(route))route='inicio';const pages={inicio:pageInicio,parcelas:pageParcelas,consultar:pageConsultar,planta:pagePlanta,historial:pageHistorial,resultado:pageResultado,alertas:pageAlertas,perfil:pagePerfil,alternativas:pageAlternativas};app.innerHTML=shell((pages[route]||pageInicio)());if(route==='inicio')welcomeShown=true;updateVoiceFeedback();roomsCommunity.sync(document.getElementById('rooms-root'),{profile:current,name:account().name,crop:draft.crop,online:connected()});renderToast();if(modal){document.querySelector('.modal [data-action=cancel-modal]')?.focus();}else if(previousModal){document.querySelector(modalReturn||(previousModal==='help'?'[data-action=show-help]':'#alertForm button[type=submit]'))?.focus();}renderedModal=modal;}
+const voiceSupported=()=>!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+function pageAsistente(){return `${head('Asistente de AgroVoz','Pregunta cómo usar la app. Para dudas sobre tus cultivos usa Consultar.','AYUDA CON IA LOCAL')}
+<section class="card assistant-chat"><h2 id="chatTitle">Conversación</h2><ol id="assistantLog" class="chat-log" role="log" aria-live="polite" aria-labelledby="chatTitle">${chat.messages.map(chatMessageHtml).join('')}</ol>${chat.messages.length?'':'<p class="subtle" id="chatEmpty">Aún no hay mensajes. Prueba una sugerencia o escribe tu pregunta.</p>'}
+<div id="assistantStatus" role="status" aria-live="polite">${chatStatusHtml()}</div>
+<form id="assistantForm" class="chat-form"><label for="assistantInput" class="field-label">Tu pregunta sobre cómo usar AgroVoz</label><div class="chat-row"><input id="assistantInput" name="assistantInput" class="field" maxlength="200" autocomplete="off"><button type="button" class="btn light chat-mic" data-action="assistant-voice" aria-label="Preguntar por voz" aria-pressed="${chatVoice.listening}" ${voiceSupported()?'':'disabled aria-describedby="assistantVoiceHelp"'}>🎙️</button><button type="submit" class="btn">Enviar</button></div>${voiceSupported()?'':'<span class="field-hint" id="assistantVoiceHelp">Preguntar por voz no está disponible: este navegador no admite reconocimiento de voz. Escribe tu pregunta.</span>'}<div id="assistantVoiceStatus" role="status" aria-live="polite">${chatVoiceStatusHtml()}</div><span class="field-hint">Solo se envían esta pregunta y los últimos mensajes de esta conversación; nunca tu perfil, tus consultas ni fotos.</span></form>
+<div class="btnrow chat-suggestions" role="group" aria-label="Sugerencias de preguntas">${ASSIST_SUGGESTIONS.map(t=>`<button type="button" class="btn small light" data-action="assistant-suggest" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></section>`}
+function render(){const previousModal=renderedModal;if(!PAGE_IDS.includes(route))route='inicio';const pages={inicio:pageInicio,parcelas:pageParcelas,consultar:pageConsultar,planta:pagePlanta,historial:pageHistorial,resultado:pageResultado,asistente:pageAsistente,alertas:pageAlertas,perfil:pagePerfil};app.innerHTML=shell((pages[route]||pageInicio)());if(route==='inicio')welcomeShown=true;updateVoiceFeedback();roomsCommunity.sync(document.getElementById('rooms-root'),{profile:current,name:account().name,crop:draft.crop,online:connected()});renderToast();if(modal){document.querySelector('.modal [data-action=cancel-modal]')?.focus();}else if(previousModal){document.querySelector(modalReturn||(previousModal==='help'?'[data-action=show-help]':'#alertForm button[type=submit]'))?.focus();}renderedModal=modal;}
 let modalDraftText='';
-// Procesa las consultas y guarda sus resultados.
 function syncQueue(){if(!connected()){alertToast('Sin conexión. La cola sigue guardada.');return}let a=account(),n=a.queue.length;if(!n){alertToast('No hay operaciones pendientes.');return}for(const q of a.queue){if(q.type==='consult'){const item=a.history.find(r=>r.id===q.recordId);if(item)item.status='guardada'}else if(q.type==='alert'){if(!db.alerts.some(v=>v.id===q.recordId))db.alerts.push(q.alert);a.draftAlerts=a.draftAlerts.filter(x=>x.id!==q.recordId)}}a.queue=[];save();render();alertToast(`${n} operación(es) procesadas solo en esta simulación local; no se enviaron al servidor.`)}
 async function makeRecord(){
  if(processing)return;
@@ -283,12 +326,9 @@ function confirmQuery(kind,form){
  // Diálogo propio en lugar de confirm(); el foco vuelve al botón que lo abrió.
  openModal('review',`#${kind==='photo'?'photoForm':'consultForm'} button[type=submit]`,{text});
 }
-// Acepta el diálogo de revisión y envía la consulta.
 function acceptReview(){if(modal!=='review')return;modal=null;modalData=null;render();return makeRecord();}
-// Valida la imagen y prepara una vista previa.
 async function loadPhoto(file){if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)){alertToast('Formato no válido: utiliza PNG, JPG o WEBP.');return}if(file.size>6*1024*1024){alertToast('Imagen demasiado grande. Máximo 6 MB.');return}
 try{const bitmap=await createImageBitmap(file);const scale=Math.min(1,800/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);draft.photo=canvas.toDataURL('image/jpeg',0.66);draft.photoName=file.name;bitmap.close();render();alertToast('Imagen cargada. Revísala antes de continuar.')}catch{alertToast('No se pudo leer esa imagen. Selecciona otra.')}}
-// Controla la entrada por voz.
 function startVoice(){
  if(processing)return;
  if(recording||voiceStopping){voiceMessage='Ya hay una escucha activa. Detén o cancela antes de cambiar de modo.';updateVoiceFeedback();return;}
@@ -335,7 +375,6 @@ function stopVoice(){
   recording?.stop();setInteraction('voice-processing','Micrófono detenido. Revisa el texto antes de enviar.');
  }catch{recording=null;setInteraction('error','No se pudo detener el micrófono. Puedes revisar y escribir tu consulta.');}
 }
-// Controla la lectura en voz alta.
 function updateSpeechButtons(){
  document.querySelectorAll?.('[data-action="pause-speech"]').forEach(button=>{button.textContent=speechState==='paused'?'▶ Reanudar':'⏸ Pausar';});
 }
@@ -364,7 +403,6 @@ function speak(recordOverride=null){
   setInteraction('ready','Reproduciendo orientación. Puedes pausarla, reanudarla o detenerla.');
  }catch{setInteraction('ready','No se pudo iniciar la lectura. La respuesta sigue disponible en pantalla.');}
 }
-// Actualiza la interfaz ante cambios de conexión y entradas del usuario.
 function updateStatus(){document.querySelectorAll('.status').forEach(e=>{e.textContent=connected()?'● Con conexión':'● Sin conexión';e.classList.toggle('offline',!connected())})}
 window.addEventListener('hashchange',()=>{
  const next=location.hash.slice(1)||'inicio';if(next==='main'){document.getElementById('main')?.focus();return;}if(next===route)return;
@@ -375,7 +413,7 @@ document.addEventListener('toggle',e=>{if(e.target?.id==='homeMore')homeMoreOpen
 window.addEventListener('online',()=>{syncQueue();render()});window.addEventListener('offline',()=>render());
 document.addEventListener('input',e=>{if(e.target.id==='question'||e.target.id==='photoDescription'){draft.question=e.target.value;if(draft.voiceInput&&draft.transcription!==e.target.value&&!draft.transcriptionEdited){learn('edit');draft.transcriptionEdited=true;}if(!e.target.value.trim())draft.voiceInput=false;}});
 document.addEventListener('change',e=>{
-if(e.target.id==='demoUser'){cancelActiveQuery();stopSpeech();personalization.clearRuntime(current);failedQueryOwner=null;microphoneRetryOwner=null;current=e.target.value;localStorage.setItem(USER_KEY,current);draft={crop:preferredCrop(account()),question:'',photo:null,photoName:'',lastResult:null};window.speechSynthesis?.cancel?.();modal=null;render();alertToast(`Ahora estás en el perfil de ${account().name}. Datos privados separados.`)}
+if(e.target.id==='demoUser'){cancelActiveQuery();resetChat();stopSpeech();personalization.clearRuntime(current);failedQueryOwner=null;microphoneRetryOwner=null;current=e.target.value;localStorage.setItem(USER_KEY,current);draft={crop:preferredCrop(account()),question:'',photo:null,photoName:'',lastResult:null};window.speechSynthesis?.cancel?.();modal=null;render();alertToast(`Ahora estás en el perfil de ${account().name}. Datos privados separados.`)}
 if(e.target.id==='consultCrop'||e.target.id==='photoCrop'||e.target.id==='alertCrop')draft.crop=e.target.value;
 if(e.target.id==='photoInput'){loadPhoto(e.target.files[0])}
 if(e.target.id==='vibrationPref'){account().vibrationEnabled=e.target.checked;const ok=save();alertToast(ok?'Preferencia de vibración guardada.':'No se pudo guardar la preferencia.');return;}
@@ -395,14 +433,13 @@ document.addEventListener('keydown',e=>{
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
  }
 });
-// Atiende el envío de los formularios.
 document.addEventListener('submit',e=>{e.preventDefault();const form=e.target;
 if(form.id==='addCropForm'){const c=form.elements.crop.value;if(!c){alertToast('No hay nuevos cultivos disponibles.');return}if(!account().crops.includes(c)){account().crops.push(c);const ok=save();if(!ok)account().crops.pop();render();if(ok){sensorySuccess();alertToast('Cultivo añadido y guardado en tu parcela.');}else alertToast('No se pudo guardar el cultivo. Inténtalo otra vez.')}return}
 if(form.id==='consultForm'){confirmQuery('consult',form);return}
+if(form.id==='assistantForm'){sendAssistant(form.elements.assistantInput?.value);return}
 if(form.id==='photoForm'){confirmQuery('photo',form);return}
 if(form.id==='profileForm'){const name=form.elements.name.value.trim(),locality=form.elements.locality.value.trim();if(!name||!locality){alertToast('Completa los campos obligatorios.');return}Object.assign(account(),{name,locality,experience:form.elements.experience.value});save();render();alertToast('Perfil actualizado correctamente.');return}
 if(form.id==='alertForm'){const txt=form.elements.text.value.trim();if(txt.length<12){alertToast('Escribe al menos 12 caracteres para describir la alerta.');return}draft.crop=form.elements.crop.value;modalDraftText=txt;openModal('alert','#alertForm button[type=submit]');return}});
-// Atiende clics en botones y enlaces de acción.
 document.addEventListener('click',e=>{if(e.target.matches?.('.skip-link')){e.preventDefault();document.getElementById('main')?.focus();return;}const b=e.target.closest('[data-action],[data-route]');if(!b){if(e.target.matches('[data-dismiss="modal"]')){modal=null;render()}return}const next=b.dataset.route;if(next){navTo(next);return}const action=b.dataset.action;
 if(action==='learning-emotion'){const ok=learn('emotion',{value:b.dataset.value});redrawLearning('learning-emotion',b.dataset.value);alertToast(ok?'Selección guardada en este perfil.':'No se guardó la selección. Revisa el aprendizaje y el almacenamiento.');return;}
 // Borrar aprendizaje es irreversible: pide confirmación con el diálogo propio.
@@ -417,8 +454,15 @@ if(action==='voice-commands'){startCommands();return;}
 if(action==='voice-cancel'){cancelListening();voiceMessage='Escucha cancelada. Puedes usar los botones.';setInteraction('idle',voiceMessage);updateVoiceFeedback();return;}
 if(action==='voice-help'){voiceHelp=!voiceHelp;render();document.querySelector('[data-action=voice-help]')?.focus();return;}
 if(action==='rooms-mode'){roomsCommunity.chooseMode(current,b.dataset.mode);render();return}
-if(action==='toggle-offline'){offlineDemo=!offlineDemo;if(!offlineDemo)syncQueue();render();alertToast(offlineDemo?'Modo sin conexión simulado.':'Conexión restaurada.');return}
+if(action==='toggle-offline'){offlineDemo=!offlineDemo;if(!offlineDemo)syncQueue();render();document.querySelector('[data-action=toggle-offline]')?.focus();alertToast(offlineDemo?'Modo sin conexión simulado.':'Conexión restaurada.');return}
 if(action==='confirm-review'){acceptReview();return}
+if(action==='toggle-theme'){toggleTheme();return}
+if(action==='assistant-suggest'){sendAssistant(b.dataset.text);return}
+if(action==='assistant-voice'){startChatVoice();return}
+if(action==='assistant-voice-cancel'){cancelListening();setChatVoice(false,'Escucha cancelada.');document.getElementById('assistantInput')?.focus();return}
+if(action==='assistant-cancel'){chat.pending?.abort();document.getElementById('assistantInput')?.focus();return}
+// «Ir a» solo navega al pulsarlo y solo a pantallas de la lista cerrada.
+if(action==='assistant-go'){if(Object.hasOwn(ASSIST_ROUTES,b.dataset.target)&&PAGE_IDS.includes(b.dataset.target))navTo(b.dataset.target);return}
 if(action==='undo'){const undo=toastUndo;clearTimeout(toastTimeout);toastText='';toastUndo=null;renderToast();undo?.();return}
 if(action==='show-help'){personalization.dismissHelp(current);modalReturn='[data-action=show-help]';modal='help';render();document.querySelector('[data-action=cancel-modal]')?.focus();return}
 if(action==='cancel-modal'){const wasHelp=modal==='help';modal=null;render();if(wasHelp)document.querySelector('[data-action=show-help]')?.focus();return}
@@ -441,7 +485,6 @@ if(action==='decline-personalization'){account().quickSuggestionDismissed=true;s
 if(action==='reset-preferences'){const owner=current,prev={quickAccess:account().quickAccess,quickSuggestionDismissed:account().quickSuggestionDismissed};Object.assign(account(),{quickAccess:false,quickSuggestionDismissed:true});save();render();alertToast('Acceso sugerido quitado. Tus preferencias de voz y personalización se conservan.',()=>{Object.assign(db.accounts[owner],prev);const ok=save();render();alertToast(ok?'Cambio deshecho. El acceso sugerido vuelve a tu inicio.':'No se pudo guardar al deshacer.');});return}
 if(action==='confirm-alert'){const a=account();const text=modalDraftText;const alert={id:id(),owner:current,community:a.community,crop:draft.crop,text,date:new Date().toISOString(),status:'publicada',demo:true};if(connected()){db.alerts.push(alert)}else{a.draftAlerts.push(alert);a.queue.push({id:id(),recordId:alert.id,type:'alert',alert,date:alert.date})}const ok=save();modal=null;render();if(!ok){alertToast('No se pudo guardar la alerta local. Inténtalo otra vez.');return;}alertToast(connected()?'Alerta publicada solo para esta comunidad de demostración.':'Alerta guardada como borrador privado pendiente.');return}
 });
-// Activa el caché local en contextos seguros.
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
 render();
 // Si el backend local responde con proveedor configurado, las cuentas sin modo guardado usan el LLM.

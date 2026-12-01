@@ -8,6 +8,8 @@ const {pathToFileURL}=require('node:url');
 const source=fs.readFileSync(path.join(__dirname,'../AgroVoz-App/app.js'),'utf8')
  .replace("import {consultLLM,checkProviderHealth} from './modules/llm-client.js';",'')
  .replace("import {createRoomsCommunity} from './modules/rooms-client.js';",'')
+ .replace("import {ASSIST_ROUTES} from './modules/assistant.js';",'')
+ .replace("import {askAssistant,ASSIST_UNAVAILABLE} from './modules/assistant-client.js';",'')
  .replace("import {createPersonalization,personalizationView} from './modules/personalization.js';",'')
  .replace("import {parseVoiceCommand} from './modules/voice-commands.js';",'');
 const modulePromise=import(pathToFileURL(path.join(__dirname,'../AgroVoz-App/modules/llm-client.js')));

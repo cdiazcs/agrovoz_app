@@ -125,4 +125,4 @@ Se verificaron las conexiones del backend con Ollama y las operaciones de salas 
 
 ---
 
-**AgroVoz PC3 — Universidad Nacional de Ingeniería · 2026-II**
+© AgroVoz · App para pequeños agricultores

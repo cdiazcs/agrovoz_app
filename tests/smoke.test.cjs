@@ -2,6 +2,8 @@
 const fs=require('fs'), vm=require('vm'), path=require('path'), assert=require('assert');
 const appSource=fs.readFileSync(path.join(__dirname,'../AgroVoz-App/app.js'),'utf8').replace("import {consultLLM,checkProviderHealth} from './modules/llm-client.js';",'')
  .replace("import {createRoomsCommunity} from './modules/rooms-client.js';",'')
+ .replace("import {ASSIST_ROUTES} from './modules/assistant.js';",'')
+ .replace("import {askAssistant,ASSIST_UNAVAILABLE} from './modules/assistant-client.js';",'')
  .replace("import {createPersonalization,personalizationView} from './modules/personalization.js';",'')
  .replace("import {parseVoiceCommand} from './modules/voice-commands.js';",'');
 const store=new Map();const handlers={};const app={innerHTML:''};
@@ -28,8 +30,10 @@ function act(action,attrs={}){handlers['document-click']({target:{closest:()=>({
 function form(id,elements){handlers['document-submit']({preventDefault(){},target:{id,elements}})}
 function change(id,value){handlers['document-change']({target:{id,value,checked:Boolean(value)}})}
 const results=[];function check(label,fn){try{fn();results.push({label,ok:true});console.log('PASS',label)}catch(e){results.push({label,ok:false,error:e.message});console.error('FAIL',label,e.message)}}
-check('Pantalla inicial y ocho secciones de navegación',()=>{assert(app.innerHTML.includes('Tu campo, tus preguntas'));assert.strictEqual((app.innerHTML.match(/class="navlink /g)||[]).length,8)});
-check('Tres alternativas de diseño disponibles',()=>{q("navTo('alternativas')");assert(app.innerHTML.includes('Centrada en voz'));assert(app.innerHTML.includes('Parcela interactiva'));assert(app.innerHTML.includes('Guiada paso a paso'))});
+// Se añadió Asistente y se retiró Diseños: vuelven a ser ocho secciones.
+check('Pantalla inicial y ocho secciones de navegación (con Asistente, sin Diseños)',()=>{assert(app.innerHTML.includes('Tu campo, tus preguntas'));assert.strictEqual((app.innerHTML.match(/class="navlink /g)||[]).length,8);assert(app.innerHTML.includes('href="#asistente"'));assert(!app.innerHTML.includes('#alternativas'));assert(app.innerHTML.includes('<p>© AgroVoz · App para pequeños agricultores</p>'))});
+// Diseños pasó a docs/evidencias/FASE_DISENOS.md; el simulador sin conexión vive en Mi perfil.
+check('Diseños retirada y simulador sin conexión en Mi perfil',()=>{q("navTo('alternativas')");assert.strictEqual(q('route'),'inicio');assert(!app.innerHTML.includes('Centrada en voz'));assert(!app.innerHTML.includes('data-action="toggle-offline"'),'fuera de la barra superior');q("navTo('perfil')");assert(app.innerHTML.includes('data-action="toggle-offline" aria-pressed="false">📵 Simular sin conexión (demostración)</button>'))});
 check('Consulta de Ana crea historial y resultado marcado como demo',()=>{
  q("navTo('consultar')");form('consultForm',{crop:{value:'papa'},question:{value:'Las hojas de papa tienen manchas amarillas'}});assert.strictEqual(q('modal'),'review');act('confirm-review');
  assert(app.innerHTML.includes('Orientación simulada'));assert.strictEqual(q("db.accounts.ana.history.length"),1);assert.strictEqual(q("db.accounts.ana.history[0].crop"),'papa');

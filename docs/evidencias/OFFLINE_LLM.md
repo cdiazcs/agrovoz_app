@@ -32,7 +32,7 @@ Los contratos de `GET /health`, `POST /api/consult` y `/api/rooms` no cambian.
 
 1. `ollama pull llama3.2:1b` y confirmar con `ollama list`.
 2. Iniciar Ollama, el backend (`uvicorn main:app --port 8000 --env-file .env`) y el frontend (`http.server 8080`).
-3. Abrir `http://localhost:8080`, recargar una vez para que se active `agrovoz-shell-v9-pwa` y elegir **Perfil → Motor de orientación → LLM conectado**.
+3. Abrir `http://localhost:8080`, recargar una vez para que se active `agrovoz-shell-v13-pwa` (v9 en la Fase I, v10 en la III-B, v11 en la III-C, v12 en la III-D, v13 en la III-D2) y elegir **Perfil → Motor de orientación → LLM conectado**.
 
 ### Pasos
 

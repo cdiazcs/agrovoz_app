@@ -7,6 +7,10 @@
   <meta name="description" content="AgroVoz PC3: consultas agrícolas con IA local, voz, preferencias y salas colaborativas; IA y comunidad requieren conexión." />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/leaf.svg" type="image/svg+xml" />
+  <!-- Tema antes de pintar: preferencia guardada en este navegador o, si no hay, la del sistema. -->
+  <script>
+    try{let t=null;try{t=localStorage.getItem('agrovoz_theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}
+  </script>
   <link rel="stylesheet" href="./styles.css" />
   <title>AgroVoz</title>
 </head>

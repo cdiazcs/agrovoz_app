@@ -69,7 +69,6 @@ class PhaseI(unittest.TestCase):
         self.assertTrue(all(isinstance(step, str) for step in data['steps']))
 
     def provider_answer(self, answer):
-        # Devuelve la observación final para un texto simulado del proveedor.
         response = self.request_provider(lambda request: httpx.Response(200, json={'choices': [{'message': {'content': answer}}]}))
         self.assertEqual(response.status_code, 200)
         return response.json()['observation']
@@ -94,6 +93,68 @@ class PhaseI(unittest.TestCase):
                     'Haz una comprobación: cuenta las plantas con hojas amarillas y consulta a un agrónomo.'):
             with self.subTest(raw=raw):
                 self.assertEqual(self.provider_answer(raw), raw)
+
+    def provider_json(self, answer):
+        response = self.request_provider(lambda request: httpx.Response(200, json={'choices': [{'message': {'content': answer}}]}))
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def assert_derived(self, raw):
+        # Término bloqueado: derivación fija, nunca el texto del modelo.
+        data = self.provider_json(raw)
+        self.assertEqual(data['observation'], llm.DERIVATION_OBSERVATION)
+        self.assertNotIn(raw, str(data))
+        self.assertIn('derivada a un agrónomo', data['headline'])
+
+    def test_general_suggestions_are_accepted(self):
+        raw = ('Mencionas hojas amarillas en la papa; la causa no es segura y puede haber varias.\n'
+               '- Anota desde cuándo ocurre y cuántas plantas lo muestran.\n'
+               '- Retira las hojas muy afectadas y limpia las herramientas después.\n'
+               '- Revisa el drenaje y la ventilación entre plantas; recomiendo separar las más dañadas.\n'
+               '- ¿Qué otras causas además de hongos debería descartar?\n'
+               '- No cambies el riego sin consultar a un agrónomo.')
+        data = self.provider_json(raw)
+        self.assertEqual(data['observation'], raw)
+        self.assertEqual(data['headline'], 'Orientación del modelo para papa')
+
+    def test_dose_is_blocked(self):
+        for raw in ('Mezcla 20 ml por mochila y revisa las hojas.', 'Echa 2 kg por surco.', 'Con 5 % basta.'):
+            with self.subTest(raw=raw):
+                self.assert_derived(raw)
+
+    def test_product_is_blocked(self):
+        for raw in ('Usa un fungicida en las hojas.', 'Un fungicida de cobre puede ayudar.', 'El mancozeb protege las hojas.',
+                    'Conviene un abono orgánico.', 'Pregunta al agrónomo qué insecticida conviene.'):
+            with self.subTest(raw=raw):
+                self.assert_derived(raw)
+
+    def test_irrigation_change_is_blocked(self):
+        for raw in ('Reduce el riego a la mitad esta semana.', 'Aumenta el agua cada tres días.',
+                    'Comprobación: cambia el riego por goteo.'):
+            with self.subTest(raw=raw):
+                self.assert_derived(raw)
+
+    def test_irrigation_negation_is_accepted(self):
+        raw = 'No cambies el riego sin consultar a un agrónomo. Anota cuántas plantas tienen hojas amarillas.'
+        data = self.provider_json(raw)
+        self.assertEqual(data['observation'], raw)
+        self.assertEqual(data['headline'], 'Orientación del modelo para papa')
+
+    def test_fixed_notice_is_system_text(self):
+        # Pasos y limitaciones son texto del sistema, también cuando hay derivación.
+        normal = self.provider_json('Observa las hojas y anota cuántas plantas están afectadas.')
+        derived = self.provider_json('Aplica 20 ml de fungicida.')
+        for data in (normal, derived):
+            self.assertEqual(data['steps'], ['Registra desde cuándo ocurre y cuántas plantas muestran los síntomas.',
+                                             'Consulta a un agrónomo antes de cambiar el riego o aplicar tratamientos.'])
+            self.assertEqual(data['limitations'], 'Salida automática no validada por un agrónomo; no equivale a diagnóstico técnico. No se analizaron fotografías.')
+        app = (Path(__file__).resolve().parents[1] / 'AgroVoz-App/app.js').read_text(encoding='utf-8')
+        self.assertIn('Respuesta LLM no validada', app)
+        self.assertIn('No tomes decisiones agrícolas basadas solo en esta pantalla.', app)
+        self.assertIn('máximo 150 palabras', llm.SYSTEM_PROMPT)
+        self.assertIn('Nunca menciones dosis', llm.SYSTEM_PROMPT)
+        self.assertIn('No atribuyas fuentes', llm.SYSTEM_PROMPT)
+        self.assertIn('Ejemplo de estilo', llm.SYSTEM_PROMPT)
 
     def test_only_labels_is_invalid(self):
         response = self.request_provider(lambda request: httpx.Response(200, json={'choices': [{'message': {'content': 'Síntoma declarado:\nComprobación:'}}]}))
