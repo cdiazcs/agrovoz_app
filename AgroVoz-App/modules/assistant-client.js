@@ -1,13 +1,13 @@
-/* Cliente de POST /api/assist: solo envía el mensaje y el historial acotado; nunca perfil, consultas ni fotos. */
+/* Cliente de /api/assist: nunca envía perfil, consultas ni fotos. */
 import {routeAssistantText} from './assistant.js';
 
 const ASSIST_ENDPOINT = 'http://127.0.0.1:8000/api/assist';
 export const ASSIST_UNAVAILABLE = 'El asistente con IA no está disponible. Puedes usar el menú para encontrar la sección.';
 export const ASSIST_MAX_TURNS = 6;
-// Orígenes de respuesta que conoce el frontend; cualquier otro se trata como desconocido.
+// Cualquier otro origen se trata como desconocido.
 export const ASSIST_SOURCES = Object.freeze(['llm', 'regla-dosis', 'derivacion']);
 
-// Últimos 6 turnos válidos, solo rol y texto, recortados a 300 caracteres.
+// Máximo 6 turnos de 300 caracteres, solo rol y texto.
 export function boundHistory(history = []) {
   return history.filter(turn => (turn?.role === 'user' || turn?.role === 'assistant') && typeof turn.content === 'string' && turn.content.trim())
     .slice(-ASSIST_MAX_TURNS).map(({role, content}) => ({role, content: content.trim().slice(0, 300)}));
@@ -33,7 +33,7 @@ export async function askAssistant(message, {history = [], signal, timeoutMs = 1
     const notice = typeof data.notice === 'string' && data.notice.trim() ? data.notice.trim() : null;
     // Una respuesta del modelo sin aviso no se muestra.
     if (source === 'llm' && !notice) throw new Error(ASSIST_UNAVAILABLE);
-    // Ruta fuera de la lista cerrada: se descarta y no se ofrece botón.
+    // Ruta fuera de la lista cerrada: se descarta.
     return {reply: data.reply.trim(), route: routeAssistantText(data.route), source, notice};
   } catch (error) {
     if (controller.signal.aborted) throw new Error(signal?.aborted ? 'Espera cancelada. Puedes volver a preguntar.' : ASSIST_UNAVAILABLE);

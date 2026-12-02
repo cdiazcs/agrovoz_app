@@ -1,5 +1,4 @@
-/* Fase III-C: tema claro/oscuro. Contraste WCAG calculado con los valores de styles.css,
-   botón de tema en app.js y script de tema en index.html. No sustituye la revisión visual. */
+/* Tema claro/oscuro y contraste WCAG; no sustituye la revisión visual. */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -119,7 +118,7 @@ test('index.html aplica el tema antes del CSS, con try/catch y preferencia del s
 });
 
 test('Botón de tema: texto fijo, aria-pressed, sin render y localStorage opcional; no se guarda en la cuenta',()=>{
- // Fase III-D: texto fijo «🌙 Modo oscuro»; el estado solo lo comunica aria-pressed.
+ // Texto fijo; el estado solo lo comunica aria-pressed.
  assert.match(app,/data-action="toggle-theme" aria-pressed="\$\{isDark\(\)\}">🌙 Modo oscuro<\/button>/);
  assert.doesNotMatch(app,/Modo claro/);
  const fn=app.match(/function toggleTheme\(\)\{[^\n]*\}/)[0];

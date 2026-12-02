@@ -1,5 +1,4 @@
-/* Chrome real en tres contextos aislados. Lanzar con run_rooms_browser.py.
-   Solo redirige el puerto de API al servidor PostgreSQL de prueba; sin mocks. */
+/* Chrome real en tres contextos aislados; lanzar con run_rooms_browser.py. */
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const fs=require('node:fs/promises');

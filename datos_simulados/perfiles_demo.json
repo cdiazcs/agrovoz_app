@@ -1,0 +1,71 @@
+{
+  "_nota": "Datos ficticios para demostración",
+  "_forma": "Objeto personalization versión 1 de AgroVoz-App/modules/personalization.js (pempty y pvalid). La app no carga este archivo; sirve de ejemplo de estructura.",
+  "perfiles": [
+    {
+      "perfil_demo": "demo-voz-papa",
+      "learning": true,
+      "personalization": {
+        "version": 1,
+        "modalities": {"text": 2, "voice": 5},
+        "crops": {"papa": 6, "maiz": 1},
+        "bands": {"manana": 5, "tarde": 2, "noche": 0},
+        "sessions": [{"id": "sesion-demo-01", "count": 4}, {"id": "sesion-demo-02", "count": 3}],
+        "edits": 2,
+        "microphoneErrors": 1,
+        "retries": 1,
+        "feedback": [{"id": "respuesta-demo-01", "value": "positive"}, {"id": "respuesta-demo-02", "value": "negative"}],
+        "emotion": {"value": "tranquilo", "date": "2026-11-29T07:10:00.000Z"},
+        "seen": ["respuesta-demo-01", "respuesta-demo-02", "respuesta-demo-03"],
+        "voiceOfferDismissed": false,
+        "events": [
+          {"id": "respuesta-demo-01", "kind": "query", "crop": "papa", "mode": "voice", "date": "2026-11-27T12:05:00.000Z"},
+          {"id": "respuesta-demo-01", "kind": "feedback", "value": "positive", "date": "2026-11-27T12:07:00.000Z"},
+          {"id": "respuesta-demo-02", "kind": "query", "crop": "papa", "mode": "voice", "date": "2026-11-28T11:40:00.000Z"},
+          {"id": "respuesta-demo-02", "kind": "feedback", "value": "negative", "date": "2026-11-28T11:42:00.000Z"},
+          {"id": "respuesta-demo-03", "kind": "query", "crop": "maiz", "mode": "text", "date": "2026-11-29T13:15:00.000Z"}
+        ]
+      }
+    },
+    {
+      "perfil_demo": "demo-texto-cafe",
+      "learning": true,
+      "personalization": {
+        "version": 1,
+        "modalities": {"text": 4, "voice": 0},
+        "crops": {"cafe": 4},
+        "bands": {"manana": 0, "tarde": 3, "noche": 1},
+        "sessions": [{"id": "sesion-demo-03", "count": 4}],
+        "edits": 0,
+        "microphoneErrors": 3,
+        "retries": 2,
+        "feedback": [{"id": "respuesta-demo-04", "value": "positive"}],
+        "emotion": {"value": "preocupado", "date": "2026-11-30T20:30:00.000Z"},
+        "seen": ["respuesta-demo-04"],
+        "voiceOfferDismissed": true,
+        "events": [
+          {"id": "respuesta-demo-04", "kind": "query", "crop": "cafe", "mode": "text", "date": "2026-11-30T20:20:00.000Z"},
+          {"id": "respuesta-demo-04", "kind": "feedback", "value": "positive", "date": "2026-11-30T20:25:00.000Z"}
+        ]
+      }
+    },
+    {
+      "perfil_demo": "demo-sin-aprendizaje",
+      "learning": false,
+      "personalization": {
+        "version": 1,
+        "modalities": {"text": 0, "voice": 0},
+        "crops": {},
+        "bands": {"manana": 0, "tarde": 0, "noche": 0},
+        "sessions": [],
+        "edits": 0,
+        "microphoneErrors": 0,
+        "retries": 0,
+        "feedback": [],
+        "emotion": null,
+        "seen": [],
+        "voiceOfferDismissed": false
+      }
+    }
+  ]
+}

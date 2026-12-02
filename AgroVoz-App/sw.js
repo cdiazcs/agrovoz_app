@@ -1,5 +1,4 @@
-/* Solo shell público conocido. Los datos personales siguen fuera de CacheStorage. */
-// Nueva versión de caché: pie con la línea de copyright.
+/* Solo cachea el shell público; nunca datos personales. */
 const CACHE = 'agrovoz-shell-v15-pwa';
 const URLS = ['./', './index.html', './styles.css', './app.js', './modules/llm-client.js', './modules/personalization.js', './modules/voice-commands.js', './modules/rooms-client.js', './modules/assistant.js', './modules/assistant-client.js', './manifest.webmanifest', './icons/leaf.svg', './icons/icon-192.png', './icons/icon-512.png'];
 const ROOT = new URL('./', self.location.href || self.location.origin + '/sw.js');
@@ -14,7 +13,7 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
-  url.hash = ''; // La navegación SPA conserva fragmentos; no son recursos distintos.
+  url.hash = ''; // Los fragmentos no son recursos distintos.
   if (request.method !== 'GET' || url.origin !== ROOT.origin || url.search ||
       url.pathname.startsWith('/api/') || request.headers.has('Authorization') ||
       !PUBLIC_SHELL.has(url.href)) return;

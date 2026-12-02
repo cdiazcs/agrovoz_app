@@ -19,7 +19,6 @@
 .top-actions{max-width:100%}
 .navlink{flex-shrink:0}
 
-/* Comunidad real: estilos locales, reutilizando cards/campos AgroVoz. */
 .rooms-mode{margin-bottom:20px}
 .rooms-panel{min-width:0;display:grid;gap:18px}
 .rooms-panel .rooms-fields{border:0;padding:0;margin:0;min-width:0}
@@ -36,7 +35,7 @@
 .rooms-panel .rooms-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .rooms-panel .btn:focus-visible,.rooms-panel .field:focus-visible{outline:3px solid #164a37;outline-offset:3px}
 
-/* Aprendizaje opcional: controles con área táctil y sin animaciones añadidas. */
+/* Aprendizaje: sin animaciones añadidas. */
 .personalization{margin-block:18px;overflow-wrap:anywhere}
 .personalization .btn{min-width:44px;min-height:44px}
 .personalization .btn[aria-pressed="true"]{border:2px solid var(--deep);background:var(--light);color:var(--deep)}
@@ -44,7 +43,7 @@
 .personalization dd{margin:8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .personalization :focus-visible{outline:3px solid var(--deep);outline-offset:3px}
 
-/* Norman: bienvenida breve; actividad solo durante escucha y consulta pendientes. */
+/* Indicador de actividad solo al escuchar o consultar. */
 .welcome-sprout{transform-origin:50% 95%;animation:sprout-in .65s ease-out 1}
 @keyframes sprout-in{from{transform:scale(.35) rotate(-12deg);opacity:.2}to{transform:scale(1) rotate(0);opacity:1}}
 .mic-listening{outline:3px solid var(--deep);animation:mic-pulse 1s ease-in-out infinite}
@@ -63,13 +62,12 @@
 .voice-tools,.weekly-summary{overflow-wrap:anywhere}
 .btn.voice-command-button{min-width:44px;min-height:44px}
 
-/* Fase III: área táctil consistente y reflujo sin recortar contenido. */
+/* Área táctil consistente y reflujo sin recortar. */
 .btn.small{min-width:44px;min-height:44px}
 input,select,textarea{max-width:100%;min-width:0}
 .modal{overflow-wrap:anywhere}
 @media(max-width:768px){.topbar-title{max-width:100%;overflow-wrap:anywhere}.top-actions>*{max-width:100%}.btnrow .btn{white-space:normal}.listitem{flex-wrap:wrap}}
 
-/* Fase 1: divulgación progresiva en Inicio y botón Volver en Resultado. */
 .home-more{margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 16px}
 .home-more>summary{min-height:44px;padding:12px 0;font-weight:750;cursor:pointer;color:var(--deep)}
 .home-more>summary:focus-visible{outline:3px solid var(--deep);outline-offset:3px;border-radius:6px}
@@ -79,8 +77,8 @@ input,select,textarea{max-width:100%;min-width:0}
 
 .toast .btn{margin-left:10px;min-height:40px}
 
-/* Fase III-B: diseño adaptable a teléfono, ventanas estrechas y zoom 200 %. */
-/* Columnas de grid sin mínimo automático, para que el contenido no ensanche la página. */
+/* Adaptable a teléfono y zoom 200 %. */
+/* Sin mínimo automático: el contenido no ensancha la página. */
 .hero{grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr)}
 .crop-grid{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
 .grid>*,.crop-grid>*,.listitem>*{min-width:0}
@@ -91,22 +89,20 @@ input,select,textarea{max-width:100%;min-width:0}
 .toast .btn{margin-left:auto}
 .notice,.banner,.result-box,.empty{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:950px){
- /* a) Barra superior: los controles bajan a otra fila en lugar de cortarse. */
+ /* Los controles bajan de fila en vez de cortarse. */
  .top-actions{width:100%;flex-wrap:wrap}
  .top-actions>*{max-width:100%}
- /* b) La navegación se desplaza dentro de su espacio y el último enlace queda alcanzable. */
+ /* La navegación se desplaza; el último enlace queda alcanzable. */
  .nav{min-width:0;overscroll-behavior-x:contain;scroll-padding-inline:12px;padding-inline-end:12px}
 }
 @media(max-width:670px){
- /* c) Hero en una columna (repite la regla móvil anterior, que la de arriba anularía). */
+ /* Repite la regla móvil, que la anterior anularía. */
  .hero{grid-template-columns:minmax(0,1fr)}
- /* a) Selector de usuario a todo el ancho en móvil. */
  .user-switch{flex:1 1 100%;width:100%;max-width:100%}
- /* e) Aviso a lo ancho, con margen y sin tapar su botón Deshacer. */
+ /* El aviso no tapa su botón Deshacer. */
  .toast{left:16px;right:16px;bottom:16px;max-width:none;padding:12px 16px}
 }
 @media(max-width:360px){
- /* c) Pantallas de 320 px: menos relleno y botones a todo el ancho. */
  .main{padding-inline:12px}
  .card,.hero{padding:16px}
  .modal-wrap{padding:12px}
@@ -116,15 +112,14 @@ input,select,textarea{max-width:100%;min-width:0}
 }
 
 
-/* Fase III-C: tema oscuro. Se activa con data-theme="dark" en <html> (script en index.html). */
+/* Tema oscuro: data-theme lo pone el script de index.html. */
 [data-theme="dark"]{color-scheme:dark;--bg:#0f1f18;--surface:#172a21;--surface-2:#1e352a;--text:#e4efe7;--text-muted:#b3c9ba;--deep:#a9dfc0;--light:#1f3d2e;--line:#335241;--muted:#b3c9ba;--white:#172a21;--shadow:0 10px 35px #00000059}
-/* Textos, enlaces y acentos verdes aclarados para fondo oscuro. */
 [data-theme="dark"] :where(p){color:#c6d8cb}
 [data-theme="dark"] a,[data-theme="dark"] .eyebrow{color:#8fd8ae}
 [data-theme="dark"] .field-hint,[data-theme="dark"] .crop-meta{color:var(--text-muted)}
 [data-theme="dark"] .result-lead{color:#a9dfc0}
 [data-theme="dark"] .query-status [data-state="error"],[data-theme="dark"] .rooms-panel [data-kind="error"]{color:#ffab98}
-/* Barra lateral: conserva su fondo oscuro aunque --deep pase a ser un color de texto. */
+/* La barra lateral conserva su fondo aunque --deep sea color de texto. */
 [data-theme="dark"] .sidebar{background:#0a1711}
 [data-theme="dark"] .logo-badge{color:#0a1711}
 [data-theme="dark"] .field,[data-theme="dark"] textarea,[data-theme="dark"] select.field{color:var(--text);border-color:#6f8f7a}
@@ -132,7 +127,7 @@ input,select,textarea{max-width:100%;min-width:0}
 [data-theme="dark"] .btn.light{color:#a9dfc0;border-color:var(--line)}
 [data-theme="dark"] .btn.danger{background:#43201a;color:#ffc4b6}
 [data-theme="dark"] .hero .btn.secondary{background:#fff;color:#1e6245}
-/* Avisos: fondo oscuro con texto claro, conservando el tono (verde = informativo, ámbar = advertencia). */
+/* Avisos oscuros que conservan el tono: verde informa, ámbar advierte. */
 [data-theme="dark"] .banner{background:#173a2a;border-color:#3f7a58;color:#d4efdc}
 [data-theme="dark"] .banner.warn,[data-theme="dark"] .notice{background:#3a2c0f;border-color:#a07a2c;color:#f7e0aa}
 [data-theme="dark"] .notice.positive{background:#173a2a;border-color:#4f9c70;color:#cdeed8}
@@ -151,7 +146,7 @@ input,select,textarea{max-width:100%;min-width:0}
 /* Foco visible sobre fondo oscuro (los contornos #164a37 no se verían). */
 :root[data-theme="dark"] :focus-visible{outline-color:#f8e19a}
 
-/* Fase III-D: chat del Asistente (usa variables de tema, válido en claro y oscuro). */
+/* Chat del Asistente: solo variables de tema. */
 .chat-log{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px;max-height:min(55vh,520px);overflow-y:auto;overflow-wrap:anywhere}
 .chat-msg{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);max-width:100%}
 .chat-msg.user{background:var(--light);justify-self:end}

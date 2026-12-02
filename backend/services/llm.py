@@ -25,12 +25,12 @@ SYSTEM_PROMPT = (
     '- Pregunta al agrónomo: ¿qué causas conviene descartar primero?"'
 )
 
-# Derivación fija cuando la salida trae dosis, productos, aplicación o riego; nunca se muestra el texto del modelo.
+# Derivación fija; el texto del modelo nunca se muestra.
 DERIVATION_OBSERVATION = ('La orientación generada incluía dosis, productos, tratamientos o cambios de riego, que AgroVoz no puede indicar de forma segura. '
                           'Anota desde cuándo ocurre, cuántas plantas y qué partes están afectadas, y lleva esos datos a un agrónomo.')
 # Nombres genéricos de productos bloqueados en la salida (sin tildes, en minúsculas).
 _PRODUCTS = re.compile(r'\b(?:fungicida|insecticida|pesticida|plaguicida|herbicida|fertilizante|abono)\w*\b')
-# Porcentajes: _DOSE_OUT de assist.py no detecta "5 %" porque exige un límite de palabra tras «%».
+# Aparte porque _DOSE_OUT de assist.py no detecta "5 %".
 _PERCENT = re.compile(r'\d+(?:[.,]\d+)?\s*(?:%|por ciento)')
 
 
@@ -55,7 +55,7 @@ def validate_answer(answer: str, finish_reason=None) -> str:
         raise ValueError('Respuesta truncada o demasiado extensa')
     normalized = ''.join(c for c in unicodedata.normalize('NFD', answer.lower()) if unicodedata.category(c) != 'Mn')
     risk = r'\b(?:agua|riego|regar|riega\w*|pesticida\w*|insecticida\w*|fungicida\w*|fertiliza\w*|abono\w*|tratamiento\w*)\b'
-    # Solo verbos que cambian el manejo; los consejos generales (recomiendo, considera, prueba) se aceptan.
+    # Solo verbos que cambian el manejo; los consejos generales se aceptan.
     action = r'\b(?:aplic\w*|aument\w*|reduc\w*|agreg\w*|anad\w*|utiliz\w*|usa\w*|cambi\w*|riega\w*|regar|ajust\w*)\b'
     for sentence in re.split(r'[.!?;\n]+|\bpero\b', normalized):
         sentence = sentence.strip(' *-:')
@@ -145,7 +145,6 @@ async def generate_advice(crop: str, question: str) -> dict:
                 answer = validate_answer(answer, choice.get('finish_reason'))
             except UnsafeAdvice:
                 answer, derived = DERIVATION_OBSERVATION, True
-            # Dosis o productos en la salida: derivación fija en lugar del texto del modelo.
             if not derived and mentions_dose_or_product(answer):
                 answer, derived = DERIVATION_OBSERVATION, True
             # Limpieza determinista posterior a la validación.

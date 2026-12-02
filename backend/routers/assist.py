@@ -16,7 +16,7 @@ class AssistTurn(BaseModel):
     content: str = Field(min_length=1, max_length=300)
 
 
-# Entrada: mensaje actual e historial opcional; campos extra (perfil, fotos, consultas) se rechazan.
+# Campos extra (perfil, fotos, consultas) se rechazan.
 class AssistQuery(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra='forbid')
     message: str = Field(min_length=2, max_length=200)

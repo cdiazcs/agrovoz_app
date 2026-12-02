@@ -1,0 +1,78 @@
+{
+  "_nota": "Datos ficticios para demostración",
+  "_forma": "AlertOut de backend/schemas/rooms.py (tabla salas.alerts). sequence es texto y es consecutivo por sala; el autor debe ser miembro de la sala.",
+  "alertas": [
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a01",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f01",
+      "sequence": "1",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e01", "display_name": "Productora demo Junín"},
+      "crop": "papa",
+      "text": "Vimos hojas con manchas oscuras en la parte baja de la chacra después de varios días de lluvia.",
+      "created_at": "2026-11-26T07:20:00-05:00"
+    },
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a02",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f01",
+      "sequence": "2",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e02", "display_name": "Productor demo Huancayo"},
+      "crop": "papa",
+      "text": "En mi parcela también aparecieron manchas. Pediré una visita técnica para revisarlo.",
+      "created_at": "2026-11-26T09:45:00-05:00"
+    },
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a03",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f01",
+      "sequence": "3",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e05", "display_name": "Maicera demo Cusco"},
+      "crop": "maiz",
+      "text": "Anuncian heladas para esta semana en las zonas altas. Revisen sus cultivos temprano.",
+      "created_at": "2026-11-27T06:30:00-05:00"
+    },
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a04",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f02",
+      "sequence": "1",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e03", "display_name": "Cafetalera demo Satipo"},
+      "crop": "cafe",
+      "text": "Algunas hojas de café tienen polvo anaranjado en el envés. Lo consultaré con un agrónomo.",
+      "created_at": "2026-11-27T08:00:00-05:00"
+    },
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a05",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f02",
+      "sequence": "2",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e04", "display_name": "Cafetalero demo Chanchamayo"},
+      "crop": "cafe",
+      "text": "La cosecha se adelantó en mi zona. Los granos maduraron casi todos a la vez.",
+      "created_at": "2026-11-28T10:15:00-05:00"
+    },
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a06",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f03",
+      "sequence": "1",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e06", "display_name": "Tomatero demo Ica"},
+      "crop": "tomate",
+      "text": "Hay frutos de tomate con la base oscura. Estoy anotando cuántas plantas tienen el problema.",
+      "created_at": "2026-11-28T15:30:00-05:00"
+    },
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a07",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f03",
+      "sequence": "2",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e07", "display_name": "Triguera demo Cajamarca"},
+      "crop": "trigo",
+      "text": "Vimos hojas de trigo con rayas amarillas en un sector. Avisaré si se extiende.",
+      "created_at": "2026-11-29T09:00:00-05:00"
+    },
+    {
+      "id": "c3e4f530-3d4e-4f50-8b60-2c3d4e5f6a08",
+      "room_id": "8a2d3b20-2c3d-4e4f-9a50-1b2c3d4e5f03",
+      "sequence": "3",
+      "author": {"id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e05", "display_name": "Maicera demo Cusco"},
+      "crop": "otro",
+      "text": "Feria agraria el sábado en la plaza del distrito. Llevaremos semillas para intercambiar.",
+      "created_at": "2026-11-30T12:00:00-05:00"
+    }
+  ]
+}

@@ -1,8 +1,4 @@
 # Fase 2 — Diseño emocional y navegación por voz
-
-Fecha: 11/11/2026, America/Lima. Rama conservada: `main`.
-Alcance: exclusivamente Fase 2; se conservan los cambios previos de personalización y del usuario. Sin commit, push, merge, cambio de rama, lectura de `.env`, migraciones o modificaciones backend.
-
 **Estado: implementación funcional probada en lógica/DOM; validación visual parcial.** El zoom CSS 200 % presenta un pendiente explícito. Dictado físico, escucha audible, vibración de hardware, zoom nativo y revisión con lector de pantalla requieren evidencia manual. No se certifica cumplimiento WCAG completo ni efecto emocional demostrado en usuarios.
 
 ## 1. Norman aplicado a AgroVoz

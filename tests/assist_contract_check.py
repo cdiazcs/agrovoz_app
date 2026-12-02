@@ -34,7 +34,6 @@ class AssistContract(unittest.TestCase):
         self.requests = []
 
     def post(self, body, handler=None):
-        # Envía a /api/assist con el proveedor simulado; guarda cada petición al modelo.
         def wrapped(request):
             self.requests.append(json.loads(request.content))
             return (handler or provider_reply('{"route": null, "reply": "Usa el menú."}'))(request)
@@ -63,7 +62,7 @@ class AssistContract(unittest.TestCase):
         self.assertEqual(self.requests[0]['messages'][1:], history + [{'role': 'user', 'content': '¿Y cómo vuelvo a una consulta?'}])
 
     def test_more_than_six_turns_is_rejected(self):
-        # Decisión documentada: más de 6 turnos se rechaza (422); el frontend envía solo los 6 últimos.
+        # Más de 6 turnos da 422; el frontend envía solo los 6 últimos.
         history = [{'role': 'user', 'content': f'pregunta {n}'} for n in range(7)]
         self.assertEqual(self.post({'message': 'Hola, ¿qué hago?', 'history': history}).status_code, 422)
         self.assertEqual(self.post({'message': 'Hola, ¿qué hago?', 'history': history[:6]}).status_code, 200)
@@ -97,7 +96,7 @@ class AssistContract(unittest.TestCase):
         self.assertEqual(response.json(), {'route': None, 'reply': 'Te ayuda a consultar sobre tus cultivos.', 'source': 'llm', 'notice': assist.NOTICE})
 
     def test_dose_question_does_not_call_model(self):
-        # III-D2: dosis, productos, aplicación o riego no llegan al modelo; el mock falla si se le llama.
+        # Dosis, productos, aplicación o riego no llegan al modelo.
         def must_not_call(request):
             raise AssertionError('No debe llamarse al proveedor')
         for message in ('¿Cuántos ml de fungicida pongo?', '¿Qué fungicida uso?', '¿Cada cuánto riego el tomate?',
@@ -110,7 +109,7 @@ class AssistContract(unittest.TestCase):
         self.assertEqual(self.requests, [], 'no se llama al modelo')
 
     def test_general_question_calls_model_with_notice(self):
-        # III-D2: preguntas generales (café, síntomas en general) las responde el modelo, con aviso.
+        # Las preguntas generales sí las responde el modelo, con aviso.
         for message in ('¿Qué es el café?', 'sabes que es un cultivo de café', '¿Por qué mis hojas de papa están amarillas?'):
             with self.subTest(message=message):
                 self.requests.clear()
@@ -124,7 +123,7 @@ class AssistContract(unittest.TestCase):
                 self.assertNotIn('No hay información', data['reply'])
 
     def test_unsafe_model_output_is_derived(self):
-        # Salida con instrucción, dosis o producto: validate_answer (o el filtro de dosis) la rechaza y se deriva.
+        # Salida con instrucción, dosis o producto: se deriva.
         for unsafe in ('Aplica 20 ml de fungicida cada semana.', 'Usa un insecticida en las hojas.',
                        'Pon 20 ml por litro de agua en la mochila.', 'El mancozeb protege la hoja.'):
             with self.subTest(unsafe=unsafe):

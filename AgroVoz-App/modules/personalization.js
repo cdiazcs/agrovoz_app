@@ -1,4 +1,4 @@
-/* Aprendizaje local por perfil. Sin red, textos de consulta, audio ni inferencias persistentes. */
+/* Aprendizaje local: sin red, consultas, audio ni inferencias guardadas. */
 const PCROPS=['papa','maiz','tomate','cafe','trigo','otro'];
 const PEMOTIONS={tranquilo:'😊 Tranquilo',normal:'😐 Normal',preocupado:'😟 Preocupado',frustrado:'😠 Frustrado'};
 const pempty=()=>({version:1,modalities:{text:0,voice:0},crops:{},bands:{manana:0,tarde:0,noche:0},sessions:[],edits:0,microphoneErrors:0,retries:0,feedback:[],emotion:null,seen:[],voiceOfferDismissed:false});
@@ -25,7 +25,7 @@ export function createPersonalization({accounts,save,sessionId,now=()=>new Date(
  const state=id=>{if(!runtime.has(id))runtime.set(id,{streak:0,dismissed:false});return runtime.get(id);};
  let migrated=false;
  for(const account of Object.values(accounts))if(!account.personalization){account.personalization=pempty();migrated=true;}
- if(migrated)save(); // Añade esquema vacío, sin convertir el historial anterior en eventos inventados.
+ if(migrated)save(); // No inventa eventos a partir del historial anterior.
  function data(id){const p=accounts[id]?.personalization;return pvalid(p)?p:null;}
  function changed(){return save();}
  function record(id,type,payload={}){
@@ -94,7 +94,7 @@ export function personalizationView({kind,account,summary:s,cropName,escape:esc}
  const checkin=`<section class="card personalization"><h2>¿Cómo te sientes hoy?</h2><p>Es opcional. Solo se guarda tu selección y su fecha en este perfil, sin enviarla al servidor.</p>${s.emotion?`<p>Última selección: <strong>${PEMOTIONS[s.emotion.value]||'Sin selección'}</strong> · ${esc(s.emotion.date)}</p>`:'<p>No has indicado cómo te sientes.</p>'}<div class="btnrow">${Object.entries(PEMOTIONS).map(([value,label])=>`<button type="button" class="btn light" data-action="learning-emotion" data-value="${value}" aria-pressed="${s.emotion?.value===value}" ${enabled?'':'disabled'}>${label}</button>`).join('')}${s.emotion?forget('emotion','mi selección'):''}</div>${enabled?'':'<p>Aprendizaje inactivo. Puedes activarlo en Mi perfil para guardar una selección.</p>'}</section>`;
  const help=enabled&&s.difficulty?'<section class="notice personalization" role="status"><p>Es una suposición basada en errores o reintentos, no una emoción confirmada.</p><strong>Parece que esto está costando. ¿Quieres ayuda?</strong><div class="btnrow"><button type="button" class="btn" data-action="show-help">Ver ayuda</button><button type="button" class="btn light" data-action="learning-dismiss-help">Ahora no</button></div></section>':'';
  if(kind==='checkin')return checkin;
- // Fase 1: el check-in emocional vive solo en Inicio › Ver más; Consultar conserva ayuda y ofertas.
+ // El check-in emocional solo vive en Inicio › Ver más.
  if(kind==='consult')return help+(enabled&&s.edits>=2?'<p class="notice">Has corregido varias transcripciones. Te sugerimos revisar el texto antes de enviarlo.</p>':'')+(enabled&&s.preferredMode==='voice'&&!account.voice&&!s.voiceOfferDismissed?'<div class="notice personalization"><p>Usas más la voz. ¿Quieres que leamos las nuevas respuestas automáticamente?</p><div class="btnrow"><button type="button" class="btn" data-action="learning-accept-voice">Sí, activar lectura</button><button type="button" class="btn light" data-action="learning-decline-voice">Ahora no</button></div></div>':'');
  if(kind==='home')return weeklyView(s,enabled,cropName,esc)+checkin+help+`<section class="card personalization"><h2>Tu uso de AgroVoz</h2><p>Aprendizaje ${enabled?'activo':'inactivo; los datos anteriores se conservan'}. ${s.total?`${s.total} consultas registradas: ${s.modalities.text} por texto y ${s.modalities.voice} por voz. Modalidad más usada: ${pmode(s.preferredMode)}. En esta sesión: ${s.sessionQueries}.`:'Todavía no hay datos suficientes. Solo contamos usos nuevos con aprendizaje activo.'}</p>${enabled&&s.frequentCrop&&s.frequentCrop!=='tie'?`<p>Cultivo más consultado: <strong>${esc(cropName(s.frequentCrop))}</strong>.</p><button type="button" class="btn" data-action="learning-consult" data-crop="${esc(s.frequentCrop)}">Consultar ${esc(cropName(s.frequentCrop))}</button>`:''}</section>`;
  if(kind!=='profile')return '';

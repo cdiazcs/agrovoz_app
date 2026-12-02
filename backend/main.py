@@ -15,7 +15,6 @@ app = FastAPI(title="AgroVoz LLM adapter", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:8080", "http://127.0.0.1:8080"],
                    allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"])
 app.include_router(rooms_router)
-# Asistente de uso de la app (Fase III-D), en su propio router.
 app.include_router(assist_router)
 
 class Query(BaseModel):

@@ -30,9 +30,7 @@ function act(action,attrs={}){handlers['document-click']({target:{closest:()=>({
 function form(id,elements){handlers['document-submit']({preventDefault(){},target:{id,elements}})}
 function change(id,value){handlers['document-change']({target:{id,value,checked:Boolean(value)}})}
 const results=[];function check(label,fn){try{fn();results.push({label,ok:true});console.log('PASS',label)}catch(e){results.push({label,ok:false,error:e.message});console.error('FAIL',label,e.message)}}
-// Se añadió Asistente y se retiró Diseños: vuelven a ser ocho secciones.
 check('Pantalla inicial y ocho secciones de navegación (con Asistente, sin Diseños)',()=>{assert(app.innerHTML.includes('Tu campo, tus preguntas'));assert.strictEqual((app.innerHTML.match(/class="navlink /g)||[]).length,8);assert(app.innerHTML.includes('href="#asistente"'));assert(!app.innerHTML.includes('#alternativas'));assert(app.innerHTML.includes('<p>© AgroVoz · App para pequeños agricultores</p>'))});
-// Diseños pasó a docs/evidencias/FASE_DISENOS.md; el simulador sin conexión vive en Mi perfil.
 check('Diseños retirada y simulador sin conexión en Mi perfil',()=>{q("navTo('alternativas')");assert.strictEqual(q('route'),'inicio');assert(!app.innerHTML.includes('Centrada en voz'));assert(!app.innerHTML.includes('data-action="toggle-offline"'),'fuera de la barra superior');q("navTo('perfil')");assert(app.innerHTML.includes('data-action="toggle-offline" aria-pressed="false">📵 Simular sin conexión (demostración)</button>'))});
 check('Consulta de Ana crea historial y resultado marcado como demo',()=>{
  q("navTo('consultar')");form('consultForm',{crop:{value:'papa'},question:{value:'Las hojas de papa tienen manchas amarillas'}});assert.strictEqual(q('modal'),'review');act('confirm-review');

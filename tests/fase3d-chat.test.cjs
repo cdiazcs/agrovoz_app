@@ -1,5 +1,4 @@
-/* Fases III-D y III-D2: chat del Asistente en DOM simulado (vm), sin red ni modelo real.
-   No sustituye la prueba con Ollama, lector de pantalla ni navegador real. */
+/* Chat del Asistente en DOM simulado, sin red ni modelo real. */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -49,7 +48,6 @@ test('Pantalla Asistente: registro aria-live, etiqueta visible, Enviar, tres sug
  assert.match(html,/href="#asistente"/);assert.match(html,/id="assistantLog"[^>]*aria-live="polite"/);
  assert.match(html,/<label for="assistantInput"[^>]*>Tu pregunta sobre cómo usar AgroVoz<\/label>/);
  assert.match(html,/<button type="submit" class="btn">Enviar<\/button>/);
- // III-D2: tres sugerencias de uso más dos nuevas.
  for(const s of ['¿Cómo guardo una consulta?','¿Cómo cambio a modo oscuro?','¿Dónde veo mi historial?','¿Qué necesita el café para crecer?','¿Cómo registro una parcela?'])assert.ok(html.includes(`data-action="assistant-suggest" data-text="${s}"`));
  assert.match(html,/🌙 Modo oscuro/);
 });
@@ -132,7 +130,7 @@ test('routeAssistantText y askAssistant solo aceptan la lista cerrada',async()=>
  assert.equal(Object.keys(ASSIST_ROUTES).length,8);
  const data=await askAssistant('¿Dónde cambio el tema?',{fetchImpl:async()=>reply({route:'configuracion',reply:'En la barra superior.'})});
  assert.deepEqual(data,{reply:'En la barra superior.',route:null,source:null,notice:null});
- // III-D2: una respuesta del modelo sin aviso se rechaza.
+ // Una respuesta del modelo sin aviso se rechaza.
  await assert.rejects(askAssistant('¿Qué es el café?',{fetchImpl:async()=>reply({route:null,reply:'Un arbusto.',source:'llm'})}),/no está disponible/);
  await assert.rejects(askAssistant('x',{fetchImpl:async()=>{throw new Error('no debe llamar');}}),/2 a 200/);
 });

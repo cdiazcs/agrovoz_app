@@ -4,7 +4,6 @@ import {consultLLM,checkProviderHealth} from './modules/llm-client.js';
 import {createRoomsCommunity} from './modules/rooms-client.js';
 import {ASSIST_ROUTES} from './modules/assistant.js';
 import {askAssistant,ASSIST_UNAVAILABLE} from './modules/assistant-client.js';
-/* AgroVoz PC3: LLM local y comunidad real, con demo local conservada. */
 const DB_KEY = 'agrovozdemo_v3';
 const USER_KEY = 'agrovozcurrent_user';
 const ROUTES = [
@@ -34,16 +33,15 @@ let offlineDemo=false;
 let route=(location.hash.replace('#','')||'inicio');
 let draft={crop:preferredCrop(db.accounts[current]),question:'',photo:null,photoName:'',lastResult:null};
 let modal=null;let renderedModal=null;let toastText='';let toastTimeout;
-// Fase III: modo por defecto de cuentas sin modo guardado, deshacer del aviso y datos del diálogo abierto.
 let defaultMode='demo',toastUndo=null,modalReturn=null,modalData=null;
 const modeOf=a=>a.mode||defaultMode;
 async function detectDefaultMode(){try{if(await checkProviderHealth()){defaultMode='server';if(!processing)render();}}catch{}}
-// Fase III-C: tema claro/oscuro del navegador (no se guarda en la cuenta).
+// El tema es del navegador; no se guarda en la cuenta.
 const THEME_KEY='agrovoz_theme';
 const isDark=()=>document.documentElement?.dataset?.theme==='dark';
-// Cambia el atributo y aria-pressed del botón (texto fijo), sin render(), para conservar el foco.
+// Sin render() para conservar el foco.
 function toggleTheme(){const root=document.documentElement;if(!root?.dataset)return;const next=isDark()?'light':'dark';root.dataset.theme=next;try{localStorage.setItem(THEME_KEY,next)}catch{}document.querySelectorAll('[data-action=toggle-theme]').forEach(el=>el.setAttribute('aria-pressed',String(isDark())));}
-// Fase III-D: conversación del asistente solo en memoria (no va a localStorage ni a la cuenta).
+// Chat solo en memoria: no va a localStorage ni a la cuenta.
 let chat={messages:[],pending:null};
 const ASSIST_SUGGESTIONS=['¿Cómo guardo una consulta?','¿Cómo cambio a modo oscuro?','¿Dónde veo mi historial?','¿Qué necesita el café para crecer?','¿Cómo registro una parcela?'];
 const chatSourceLabel=s=>s==='llm'?'Respuesta del modelo local':s==='regla-dosis'||s==='derivacion'?'Te llevamos a Consultar':'Ayuda de la app';
@@ -51,13 +49,12 @@ const chatSourceLabel=s=>s==='llm'?'Respuesta del modelo local':s==='regla-dosis
 let chatVoice={listening:false,message:''};
 function chatMessageHtml(m){const go=m.route&&ASSIST_ROUTES[m.route]&&PAGE_IDS.includes(m.route)?`<div><button type="button" class="btn small secondary" data-action="assistant-go" data-target="${esc(m.route)}">Ir a ${esc(ASSIST_ROUTES[m.route])}</button></div>`:'';const tag=m.role==='assistant'&&!m.error?` <span class="tag chat-source">${chatSourceLabel(m.source)}</span>`:'';const notice=m.source==='llm'&&m.notice?`<p class="chat-notice">${esc(m.notice)}</p>`:'';return `<li class="chat-msg ${m.role==='user'?'user':'assistant'}${m.error?' error':''}"><strong>${m.role==='user'?'Tú':'Asistente'}:</strong>${tag} <span>${esc(m.content)}</span>${notice}${go}</li>`;}
 const chatStatusHtml=()=>chat.pending?'<p>El asistente está respondiendo…</p><button type="button" class="btn small light" data-action="assistant-cancel">Cancelar espera</button>':'';
-// Añade un mensaje al final del registro sin re-renderizar, para que el lector lo anuncie y no se pierda el foco.
+// Sin re-render: el lector lo anuncia y se conserva el foco.
 function appendChat(m){chat.messages.push(m);document.getElementById('chatEmpty')?.remove();document.getElementById('assistantLog')?.insertAdjacentHTML('beforeend',chatMessageHtml(m));}
 function setChatStatus(){const s=document.getElementById('assistantStatus');if(s)s.innerHTML=chatStatusHtml();}
 function resetChat(){chat.pending?.abort();chat={messages:[],pending:null};chatVoice={listening:false,message:''};}
 const chatVoiceStatusHtml=()=>chatVoice.listening?'<p>Escuchando… Habla ahora.</p><button type="button" class="btn small light" data-action="assistant-voice-cancel">Cancelar escucha</button>':chatVoice.message?`<p>${esc(chatVoice.message)}</p>`:'';
 function setChatVoice(listening,message=''){chatVoice={listening,message};const s=document.getElementById('assistantVoiceStatus');if(s)s.innerHTML=chatVoiceStatusHtml();const mic=document.querySelector?.('[data-action="assistant-voice"]');mic?.setAttribute?.('aria-pressed',String(listening));}
-// Dictado es-PE como en Consultar; el texto final se añade al campo para revisarlo.
 function startChatVoice(){
  const API=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!API){setChatVoice(false,'Tu navegador no admite reconocimiento de voz. Escribe tu pregunta.');return;}
@@ -72,7 +69,7 @@ function startChatVoice(){
   setChatVoice(true);recognizer.start();
  }catch{recording=null;recognitionMode='idle';setChatVoice(false,'No se pudo iniciar el micrófono. Puedes escribir tu pregunta.');}
 }
-// Envía solo el texto y el historial (askAssistant lo acota a 6 turnos); sin perfil, consultas ni fotos.
+// Nunca envía perfil, consultas ni fotos.
 async function sendAssistant(text){
  const message=String(text??'').trim();if(chat.pending)return;
  if(message.length<2){alertToast('Escribe una pregunta de al menos 2 caracteres.');return;}
@@ -91,7 +88,7 @@ function openModal(kind,returnTo,data=null){modal=kind;modalReturn=returnTo;moda
 let recording=null;let processing=false;
 let recognitionMode='idle',voiceStopping=false,voiceMessage='Elige Comandos para navegar por voz.',voiceHelp=false,welcomeShown=false;
 let activeRequest=null;
-// Fase 1: pantalla a la que vuelve Resultado y estado del bloque «Ver más» de Inicio (solo en memoria).
+// Estado de Volver y «Ver más», solo en memoria.
 let backRoute='consultar',homeMoreOpen=false;
 const routeLabel=r=>ROUTES.find(([id])=>id===r)?.[2]||'Consultar';
 function rememberBack(next){if(next!==route&&route!=='resultado'&&ROUTES.some(([id])=>id===route))backRoute=route;}
@@ -250,7 +247,7 @@ if(/amarill|amarillento/.test(txt))observation='Mencionaste hojas amarillas. Es 
 else if(/mancha|punto|lesi[oó]n/.test(txt))observation='Mencionaste manchas o lesiones. Conviene revisar su ubicación, evolución y las condiciones del cultivo.';
 else if(/insect|gusano|plaga/.test(txt))observation='Mencionaste insectos o posibles plagas. Es importante observar su cantidad, localización y efectos antes de decidir acciones.';
 return {headline:`Orientación inicial para ${cropName(crop)}`,observation,steps:['Revisa más de una planta y registra cuándo aparecieron los cambios.','Observa condiciones recientes de riego, suelo y clima, sin asumir una única causa.','Si el problema se extiende, consulta a un profesional agrícola local antes de aplicar tratamientos.'],source:'Demostración de interfaz: texto ilustrativo, sin consulta a manuales ni diagnóstico LLM.',limitations:`No se analizó ${hasPhoto?'la fotografía mediante visión artificial ni ':''}información de campo verificada. No aplicar plaguicidas basándose en esta respuesta.`}}
-// Fase 1: Volver usa la pantalla registrada al navegar (backRoute), sin depender del historial del navegador.
+// Volver no depende del historial del navegador.
 function backButton(){return `<div class="btnrow"><button type="button" class="btn light back-btn" data-action="go-back"><span aria-hidden="true">←</span> Volver a ${esc(routeLabel(backRoute))}</button></div>`;}
 function pageResultado(){let r=draft.lastResult||account().history[0];if(!r)return `${backButton()}${head('Resultado de consulta','Todavía no hay resultados en esta sesión.')}<button class="btn" data-route="consultar">Hacer primera consulta</button>`;
 const pending=r.status==='pendiente';return `${backButton()}${head('Orientación de AgroVoz',r.real?'Texto generado por LLM configurado, no validado por un agrónomo.':'La siguiente respuesta es una simulación de interfaz basada en el texto que escribiste, no un diagnóstico agrícola.',r.real?'RESULTADO DEL MODELO':'RESULTADO DE DEMOSTRACIÓN')}
@@ -287,7 +284,7 @@ async function makeRecord(){
  const newr={id:id(),owner,crop:snapshot.crop,question:snapshot.question.trim()||'Consulta visual con fotografía.',photo:snapshot.photo,date:new Date().toISOString(),status:connected()?'guardada':'pendiente'};
  const request={owner,question:newr.question,controller:new AbortController()};
  if(server&&failedQueryOwner===owner){learn('retry',{},owner);failedQueryOwner=null;}
- // Modo servidor: se intenta aunque no haya internet, porque backend y Ollama pueden estar en este equipo.
+ // Se intenta sin internet: backend y Ollama pueden ser locales.
  if(server){
   processing=true;activeRequest=request;
   cancelListening();
@@ -408,7 +405,7 @@ window.addEventListener('hashchange',()=>{
  const next=location.hash.slice(1)||'inicio';if(next==='main'){document.getElementById('main')?.focus();return;}if(next===route)return;
  rememberBack(next);cancelListening();stopSpeech();route=next;render();document.getElementById('main')?.focus({preventScroll:true});
 });
-// <details> no conserva su estado al re-renderizar con innerHTML; se recuerda aquí ("toggle" no burbujea).
+// <details> pierde su estado con innerHTML; se guarda aquí ("toggle" no burbujea).
 document.addEventListener('toggle',e=>{if(e.target?.id==='homeMore')homeMoreOpen=e.target.open;},true);
 window.addEventListener('online',()=>{syncQueue();render()});window.addEventListener('offline',()=>render());
 document.addEventListener('input',e=>{if(e.target.id==='question'||e.target.id==='photoDescription'){draft.question=e.target.value;if(draft.voiceInput&&draft.transcription!==e.target.value&&!draft.transcriptionEdited){learn('edit');draft.transcriptionEdited=true;}if(!e.target.value.trim())draft.voiceInput=false;}});
@@ -420,7 +417,6 @@ if(e.target.id==='vibrationPref'){account().vibrationEnabled=e.target.checked;co
 if(e.target.id==='preferredCrop'){account().preferredCrop=e.target.value;draft.crop=preferredCrop(account());save();alertToast('Cultivo inicial guardado para este perfil.');}
 if(e.target.id==='assistantMode'){account().mode=e.target.value;save();alertToast(e.target.value==='server'?'Modo LLM seleccionado. Necesitas backend en puerto 8000.':'Modo demostración activado.');}
 if(['voicePref','learnPref','quickPref'].includes(e.target.id)){const key={voicePref:'voice',learnPref:'learning',quickPref:'quickAccess'}[e.target.id];account()[key]=e.target.checked;if(key==='quickAccess')account().quickSuggestionDismissed=!e.target.checked;save();if(key==='learning'){personalization.clearRuntime(current);failedQueryOwner=null;microphoneRetryOwner=null;draft.transcription=null;draft.transcriptionEdited=true;render();document.getElementById('learnPref')?.focus();}alertToast('Preferencia actualizada y guardada.')}});
-// Diálogos: Escape cierra y Tab/Shift+Tab mantienen foco dentro del modal.
 document.addEventListener('keydown',e=>{
  if(!modal)return;
  if(e.key==='Escape'){e.preventDefault();modal=null;render();return;}
@@ -487,5 +483,5 @@ if(action==='confirm-alert'){const a=account();const text=modalDraftText;const a
 });
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
 render();
-// Si el backend local responde con proveedor configurado, las cuentas sin modo guardado usan el LLM.
+// Con proveedor configurado, las cuentas sin modo guardado usan el LLM.
 detectDefaultMode();

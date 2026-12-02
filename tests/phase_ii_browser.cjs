@@ -1,5 +1,4 @@
-/* Chrome real mediante CDP integrado, sin dependencias npm ni perfil del usuario.
-   Requiere puerto local 8080 libre; usa backend temporal y Ollama. No verifica audio físico. */
+/* Chrome real vía CDP; requiere puerto 8080 libre, backend temporal y Ollama. */
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const fs=require('node:fs/promises');

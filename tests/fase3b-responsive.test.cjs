@@ -1,5 +1,4 @@
-/* Fase III-B: comprobaciones estáticas del CSS adaptable.
-   No sustituyen la revisión visual en teléfono ni en DevTools. */
+/* CSS adaptable, estático; no sustituye la revisión visual. */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -32,7 +31,6 @@ test('styles.css conserva las media queries de 950 y 670 px y añade la de 360 p
   assert.ok(medias.has(m),`falta ${m}`);
 });
 
-// .alt-screen se retiró junto con la sección Diseños.
 test('.modal y .toast no tienen ancho ni alto fijo mayor de 320 px y limitan su ancho',()=>{
  for(const selector of ['.modal','.toast']){
   const rs=declarations(selector);assert.ok(rs.length,`no hay reglas para ${selector}`);
@@ -58,7 +56,6 @@ test('index.html conserva la meta viewport',()=>{
 });
 
 test('sw.js usa una caché v10 o posterior porque styles.css cambió',()=>{
- // III-C subió a v11; se exige al menos v10.
  const version=Number(fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/const CACHE = 'agrovoz-shell-v(\d+)-pwa';/)?.[1]);
  assert.ok(version>=10,`caché v${version}`);
 });

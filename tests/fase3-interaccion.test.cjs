@@ -1,5 +1,4 @@
-/* Fase III: modo LLM por defecto según /health, diálogo accesible y deshacer.
-   DOM simulado (vm): no sustituye pruebas con lector de pantalla ni navegador real. */
+/* Modo LLM, diálogo accesible y deshacer en DOM simulado. */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -51,7 +50,7 @@ test('Modo por defecto: con backend configurado una cuenta nueva usa LLM; sin ba
   assert.equal(h.run('modeOf(account())'),'demo');
   assert.match(h.app.innerHTML,/Modo demostración sin IA/);
  }
- // checkProviderHealth real: solo true si provider_configured es true; errores de red dan false.
+ // Solo true si provider_configured es true; errores de red dan false.
  const {checkProviderHealth}=await modulePromise;
  assert.equal(await checkProviderHealth({fetchImpl:async url=>{assert.equal(url,'http://127.0.0.1:8000/health');return {ok:true,json:async()=>({status:'ok',provider_configured:true})};}}),true);
  assert.equal(await checkProviderHealth({fetchImpl:async()=>({ok:true,json:async()=>({status:'ok',provider_configured:false})})}),false);

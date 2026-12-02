@@ -1,4 +1,4 @@
-/* Solo frases completas de la lista. No interpreta preguntas agrícolas ni envía texto. */
+/* Solo frases exactas de la lista; no interpreta ni envía texto. */
 export function parseVoiceCommand(text){
  if(typeof text!=='string')return null;
  const normalized=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim().replace(/\s+/g,' ');

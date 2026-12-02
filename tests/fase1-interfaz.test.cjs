@@ -1,5 +1,4 @@
-/* Fase 1: divulgación progresiva en Inicio y botón Volver en Resultado.
-   DOM simulado (vm): prueba lógica y HTML generado; no sustituye pruebas con usuarios ni lector de pantalla. */
+/* Ver más y Volver en DOM simulado; no sustituye pruebas con usuarios. */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
